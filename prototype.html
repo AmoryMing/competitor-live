@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>BD 作战室 · 中数智汇</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+  html, body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background:#0b0f17; color:#e6e9ef; }
+  .glass { background: rgba(20,24,36,0.85); backdrop-filter: blur(10px); border:1px solid rgba(255,255,255,0.06); }
+  .kpi-num { font-feature-settings: "tnum"; }
+  .row-hover:hover { background: rgba(99,102,241,0.08); }
+  .tab.active { background: linear-gradient(180deg, rgba(99,102,241,0.18), rgba(99,102,241,0.04)); border-bottom: 2px solid #818cf8; color:#fff; }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:9999px; }
+  .heat-hot { background:#ef4444; color:#fff; }
+  .heat-warm { background:#f59e0b; color:#fff; }
+  .heat-cool { background:#10b981; color:#fff; }
+  .heat-dead { background:#374151; color:#9ca3af; }
+  .sparkbar { display:inline-block; width: 80px; height: 8px; background:#1f2937; border-radius:4px; overflow:hidden; vertical-align:middle; }
+  .sparkbar > span { display:block; height:100%; background: linear-gradient(90deg,#818cf8,#34d399); }
+  .pill { padding:4px 10px; border-radius:9999px; background:#1f2937; font-size:12px; }
+  .pill-active { background:#6366f1; color:#fff; }
+  .divline { border-top:1px dashed rgba(255,255,255,0.08); }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- 顶栏 -->
+<header class="border-b border-white/5 px-6 py-3 flex items-center justify-between glass">
+  <div class="flex items-center gap-4">
+    <div class="text-xl font-bold tracking-wide">
+      <span class="text-indigo-400">⚔</span> BD 作战室
+    </div>
+    <div class="flex items-center gap-2 text-sm text-gray-300">
+      <span class="pill pill-active">我：上海生腾数据</span>
+      <span class="text-gray-500">VS</span>
+      <span class="pill">目标对手：北京中数智汇</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 text-xs text-gray-400">
+    <span>数据更新：2026-05-20 09:00</span>
+    <button class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs">⟳ 重新采集</button>
+  </div>
+</header>
+
+<!-- Tab 切换 -->
+<nav class="px-6 flex items-center gap-2 border-b border-white/5 glass text-sm">
+  <button class="tab active px-5 py-3" data-tab="war">📊 作战仪表盘</button>
+  <button class="tab px-5 py-3" data-tab="track">🗺 赛道地图</button>
+  <button class="tab px-5 py-3" data-tab="client">🎯 客户机会</button>
+  <button class="tab px-5 py-3" data-tab="radar">📡 招投标雷达</button>
+  <div class="ml-auto text-xs text-gray-500">基于企百科真实数据 · POC</div>
+</nav>
+
+<!-- ============ Tab 1: 作战仪表盘 ============ -->
+<section data-panel="war" class="p-6 space-y-6">
+
+  <!-- KPI 行 -->
+  <div class="grid grid-cols-5 gap-4">
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">累计相遇</div>
+      <div class="text-3xl font-bold kpi-num mt-1">34<span class="text-base text-gray-400 ml-1">次</span></div>
+      <div class="text-xs text-emerald-400 mt-1">↑ 较去年同期 +18%</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">我方胜场</div>
+      <div class="text-3xl font-bold kpi-num mt-1 text-emerald-400">27<span class="text-base text-gray-400 ml-1">胜</span></div>
+      <div class="text-xs text-gray-400 mt-1">胜率 <span class="text-emerald-400 font-semibold">79.4%</span></div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">败给中数智汇</div>
+      <div class="text-3xl font-bold kpi-num mt-1 text-rose-400">7<span class="text-base text-gray-400 ml-1">败</span></div>
+      <div class="text-xs text-rose-400 mt-1">最大单 ¥203,000</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">近 30 天相遇</div>
+      <div class="text-3xl font-bold kpi-num mt-1">3<span class="text-base text-gray-400 ml-1">单</span></div>
+      <div class="text-xs text-amber-400 mt-1">⚠ 1 单未公布结果</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">中数智汇近一年</div>
+      <div class="text-3xl font-bold kpi-num mt-1">495<span class="text-base text-gray-400 ml-1">标</span></div>
+      <div class="text-xs text-indigo-400 mt-1">122 客户 · 53 对手</div>
+    </div>
+  </div>
+
+  <!-- 左右两栏 -->
+  <div class="grid grid-cols-3 gap-4">
+    <!-- 左：head-to-head 时间轴 -->
+    <div class="glass rounded-xl p-4 col-span-2">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <div class="font-semibold">Head-to-Head 走势</div>
+          <div class="text-xs text-gray-400">按月份统计 我方胜 / 中数智汇胜 / 第三方截胡</div>
+        </div>
+        <div class="flex gap-1 text-xs">
+          <span class="pill pill-active">12月</span>
+          <span class="pill">6月</span>
+          <span class="pill">全部</span>
+        </div>
+      </div>
+      <div id="chart-h2h" style="height:280px;"></div>
+    </div>
+
+    <!-- 右：按标的类型胜率 -->
+    <div class="glass rounded-xl p-4">
+      <div class="font-semibold mb-1">按标的类型 · 我方胜率</div>
+      <div class="text-xs text-gray-400 mb-3">点击切换雷达图视角</div>
+      <div id="chart-radar" style="height:280px;"></div>
+    </div>
+  </div>
+
+  <!-- 战术建议 -->
+  <div class="grid grid-cols-3 gap-4">
+    <div class="glass rounded-xl p-4 border-l-2 border-emerald-400">
+      <div class="text-xs text-emerald-400 font-semibold">✓ 优势区</div>
+      <div class="text-sm mt-2">
+        <b>城商行 SaaS 类</b> 项目你 8:2 领先 — 主打"实时穿透"卖点继续打。
+      </div>
+      <div class="text-xs text-gray-400 mt-2">案例：江苏银行 9 次合作中你拿 6 单</div>
+    </div>
+    <div class="glass rounded-xl p-4 border-l-2 border-amber-400">
+      <div class="text-xs text-amber-400 font-semibold">⚠ 拉锯区</div>
+      <div class="text-sm mt-2">
+        <b>股份制银行年框</b> 类标的 5:4 险胜 — 注意中数智汇近 30 天加价 22%。
+      </div>
+      <div class="text-xs text-gray-400 mt-2">华夏 / 北京银行 频繁出现</div>
+    </div>
+    <div class="glass rounded-xl p-4 border-l-2 border-rose-400">
+      <div class="text-xs text-rose-400 font-semibold">✗ 失分区</div>
+      <div class="text-sm mt-2">
+        <b>政策性金融</b> 项目你 1:6 落后 — 缺信用背书/资质，建议补 ISO 27701。
+      </div>
+      <div class="text-xs text-gray-400 mt-2">出口信保、长城资管 累计输 4 单</div>
+    </div>
+  </div>
+
+  <!-- 招投标流水 -->
+  <div class="glass rounded-xl p-4">
+    <div class="flex items-center justify-between mb-3">
+      <div class="font-semibold">📜 最近 head-to-head 流水</div>
+      <button class="text-xs text-indigo-400 hover:underline">查看全部 34 条 →</button>
+    </div>
+    <table class="w-full text-sm">
+      <thead class="text-gray-400 text-xs">
+        <tr class="border-b border-white/5">
+          <th class="text-left py-2 font-normal">日期</th>
+          <th class="text-left py-2 font-normal">客户</th>
+          <th class="text-left py-2 font-normal">项目</th>
+          <th class="text-right py-2 font-normal">金额</th>
+          <th class="text-center py-2 font-normal">结果</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 text-gray-400">2026-05-09</td>
+          <td>蒙商银行</td>
+          <td>2026年企业查询类数据服务</td>
+          <td class="text-right">¥203,000</td>
+          <td class="text-center"><span class="tag bg-rose-500/20 text-rose-400">中数智汇胜</span></td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 text-gray-400">2026-05-08</td>
+          <td>广西北部湾银行</td>
+          <td>工商信息入围（20260303）</td>
+          <td class="text-right">入围</td>
+          <td class="text-center"><span class="tag bg-amber-500/20 text-amber-400">并列入围</span></td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 text-gray-400">2026-04-21</td>
+          <td>安徽农信联社</td>
+          <td>企业工商数据服务</td>
+          <td class="text-right">—</td>
+          <td class="text-center"><span class="tag bg-rose-500/20 text-rose-400">中数智汇胜</span></td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 text-gray-400">2026-04-14</td>
+          <td>中国银行</td>
+          <td>北京分行 SaaS 形式企业信息查询</td>
+          <td class="text-right">—</td>
+          <td class="text-center"><span class="tag bg-rose-500/20 text-rose-400">中数智汇胜</span></td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 text-gray-400">2026-04-10</td>
+          <td>中国移动湖北</td>
+          <td>2026年企业数据服务采购</td>
+          <td class="text-right">候选</td>
+          <td class="text-center"><span class="tag bg-amber-500/20 text-amber-400">候选公示</span></td>
+        </tr>
+        <tr class="row-hover">
+          <td class="py-2 text-gray-400">2026-03-30</td>
+          <td>建信金科</td>
+          <td>外部数据采购变更（2024-2025）</td>
+          <td class="text-right">¥1,200万 (估)</td>
+          <td class="text-center"><span class="tag bg-rose-500/20 text-rose-400">中数智汇续约</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ Tab 2: 赛道地图 ============ -->
+<section data-panel="track" class="p-6 hidden">
+  <div class="glass rounded-xl p-4">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <div class="font-semibold">🗺 信用/工商数据赛道 · 53 家对手扫描</div>
+        <div class="text-xs text-gray-400">气泡 = 与中数智汇相遇总次数 / 横轴 = 注册资本 / 纵轴 = 对方胜率 / 颜色 = 成立年代</div>
+      </div>
+      <div class="flex gap-1 text-xs">
+        <span class="pill pill-active">全部</span>
+        <span class="pill">老牌（2010前）</span>
+        <span class="pill">新势力（2015后）</span>
+      </div>
+    </div>
+    <div id="chart-track" style="height:560px;"></div>
+  </div>
+
+  <div class="grid grid-cols-3 gap-4 mt-4">
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">最强威胁</div>
+      <div class="text-lg font-semibold mt-1">浙江有数数智</div>
+      <div class="text-xs text-amber-400 mt-1">相遇胜率 33.3%（6/18）· 2015 年成立</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">最频繁出现</div>
+      <div class="text-lg font-semibold mt-1">上海生腾数据</div>
+      <div class="text-xs text-indigo-400 mt-1">相遇 34 次（赛道老二信号）</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">异常入场者</div>
+      <div class="text-lg font-semibold mt-1">软通动力 (A股)</div>
+      <div class="text-xs text-rose-400 mt-1">9.5亿注资 · 大集成商蹭单</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Tab 3: 客户机会 ============ -->
+<section data-panel="client" class="p-6 hidden">
+  <div class="grid grid-cols-4 gap-4 mb-4">
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">中数智汇 122 客户</div>
+      <div class="text-2xl font-bold mt-1">42 <span class="text-sm text-gray-400">家可挖</span></div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">高温线索（6月内活跃）</div>
+      <div class="text-2xl font-bold mt-1 text-rose-400">28</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">温线索（半年-1年）</div>
+      <div class="text-2xl font-bold mt-1 text-amber-400">14</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-xs text-gray-400">冷线索（1年+ 未续）</div>
+      <div class="text-2xl font-bold mt-1 text-emerald-400">36</div>
+    </div>
+  </div>
+
+  <div class="glass rounded-xl p-4">
+    <div class="font-semibold mb-3">🎯 推荐攻击顺序（按 ROI 评分排序）</div>
+    <table class="w-full text-sm">
+      <thead class="text-gray-400 text-xs">
+        <tr class="border-b border-white/5">
+          <th class="text-left py-2 font-normal">客户</th>
+          <th class="text-center py-2 font-normal">温度</th>
+          <th class="text-center py-2 font-normal">合作次数</th>
+          <th class="text-right py-2 font-normal">最新金额</th>
+          <th class="text-left py-2 font-normal">最后接触</th>
+          <th class="text-left py-2 font-normal">ROI 评分</th>
+          <th class="text-center py-2 font-normal">建议</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 font-semibold">北京银行</td>
+          <td class="text-center"><span class="tag heat-hot">高温</span></td>
+          <td class="text-center">19</td>
+          <td class="text-right">¥22.8万</td>
+          <td>2025-12-19</td>
+          <td><span class="sparkbar"><span style="width:95%"></span></span> <span class="text-xs text-gray-400 ml-1">95</span></td>
+          <td class="text-center text-xs text-amber-400">价格战 + 差异化</td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 font-semibold">江苏银行</td>
+          <td class="text-center"><span class="tag heat-hot">高温</span></td>
+          <td class="text-center">9</td>
+          <td class="text-right">—</td>
+          <td>2026-01-26</td>
+          <td><span class="sparkbar"><span style="width:88%"></span></span> <span class="text-xs text-gray-400 ml-1">88</span></td>
+          <td class="text-center text-xs text-amber-400">渠道介入</td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 font-semibold">华夏银行</td>
+          <td class="text-center"><span class="tag heat-hot">高温</span></td>
+          <td class="text-center">8</td>
+          <td class="text-right">—</td>
+          <td>2026-01-26</td>
+          <td><span class="sparkbar"><span style="width:84%"></span></span> <span class="text-xs text-gray-400 ml-1">84</span></td>
+          <td class="text-center text-xs text-amber-400">陪标</td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 font-semibold">中国出口信用保险</td>
+          <td class="text-center"><span class="tag heat-warm">温</span></td>
+          <td class="text-center">4</td>
+          <td class="text-right">¥320万</td>
+          <td>2026-01-04</td>
+          <td><span class="sparkbar"><span style="width:72%"></span></span> <span class="text-xs text-gray-400 ml-1">72</span></td>
+          <td class="text-center text-xs text-emerald-400">大单可撬</td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 font-semibold">浦银金融租赁</td>
+          <td class="text-center"><span class="tag heat-warm">温</span></td>
+          <td class="text-center">3</td>
+          <td class="text-right">—</td>
+          <td>2025-12-02</td>
+          <td><span class="sparkbar"><span style="width:65%"></span></span> <span class="text-xs text-gray-400 ml-1">65</span></td>
+          <td class="text-center text-xs text-emerald-400">试点切入</td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 font-semibold">交通银行</td>
+          <td class="text-center"><span class="tag heat-warm">温</span></td>
+          <td class="text-center">1</td>
+          <td class="text-right">¥22.4万</td>
+          <td>2026-01-27</td>
+          <td><span class="sparkbar"><span style="width:58%"></span></span> <span class="text-xs text-gray-400 ml-1">58</span></td>
+          <td class="text-center text-xs text-emerald-400">价低，可挖</td>
+        </tr>
+        <tr class="row-hover border-b border-white/5">
+          <td class="py-2 text-gray-400">重庆小微融担</td>
+          <td class="text-center"><span class="tag heat-cool">冷</span></td>
+          <td class="text-center">1</td>
+          <td class="text-right">—</td>
+          <td>2026-01-30</td>
+          <td><span class="sparkbar"><span style="width:42%"></span></span> <span class="text-xs text-gray-400 ml-1">42</span></td>
+          <td class="text-center text-xs text-gray-400">长尾</td>
+        </tr>
+        <tr class="row-hover">
+          <td class="py-2 text-gray-500">中国长城资产</td>
+          <td class="text-center"><span class="tag heat-cool">冷</span></td>
+          <td class="text-center">2</td>
+          <td class="text-right">¥30.5万</td>
+          <td>2025-12-29</td>
+          <td><span class="sparkbar"><span style="width:38%"></span></span> <span class="text-xs text-gray-400 ml-1">38</span></td>
+          <td class="text-center text-xs text-gray-400">大客补全</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ Tab 4: 招投标雷达 ============ -->
+<section data-panel="radar" class="p-6 hidden">
+  <div class="glass rounded-xl p-4 text-center text-gray-400">
+    <div class="text-6xl mb-4">📡</div>
+    <div class="text-lg">招投标实时推送（占位）</div>
+    <div class="text-xs mt-2">支持订阅"中数智汇 + 客户 / 关键词 / 地区 / 金额阈值"组合，邮件 + 企微推送</div>
+  </div>
+</section>
+
+<script>
+// ========== Tab 切换 ==========
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const key = btn.dataset.tab;
+    document.querySelectorAll('[data-panel]').forEach(p=>p.classList.add('hidden'));
+    document.querySelector(`[data-panel="${key}"]`).classList.remove('hidden');
+    // 触发图表 resize
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    if (key === 'track' && !window._trackInit) renderTrack();
+  };
+});
+
+// ========== H2H 时间轴柱图 ==========
+const h2h = echarts.init(document.getElementById('chart-h2h'), 'dark');
+h2h.setOption({
+  backgroundColor:'transparent',
+  tooltip:{trigger:'axis'},
+  legend:{data:['我方胜','中数智汇胜','第三方胜'], textStyle:{color:'#aaa'}, right:0},
+  grid:{left:40,right:20,top:30,bottom:30},
+  xAxis:{type:'category', data:['25-06','25-07','25-08','25-09','25-10','25-11','25-12','26-01','26-02','26-03','26-04','26-05'], axisLabel:{color:'#888'}},
+  yAxis:{type:'value', axisLabel:{color:'#888'}, splitLine:{lineStyle:{color:'#1f2937'}}},
+  series:[
+    {name:'我方胜', type:'bar', stack:'a', data:[3,2,3,2,4,3,2,2,1,3,4,1], itemStyle:{color:'#10b981'}},
+    {name:'中数智汇胜', type:'bar', stack:'a', data:[1,1,0,1,0,1,1,0,1,1,1,0], itemStyle:{color:'#ef4444'}},
+    {name:'第三方胜', type:'bar', stack:'a', data:[0,0,1,0,0,0,1,1,0,0,0,1], itemStyle:{color:'#6b7280'}},
+  ]
+});
+
+// ========== Radar ==========
+const radar = echarts.init(document.getElementById('chart-radar'), 'dark');
+radar.setOption({
+  backgroundColor:'transparent',
+  radar:{
+    indicator:[
+      {name:'城商行 SaaS', max:100},
+      {name:'股份制年框', max:100},
+      {name:'政策金融', max:100},
+      {name:'国央企采购', max:100},
+      {name:'数据 API', max:100},
+      {name:'信用报告', max:100},
+    ],
+    axisName:{color:'#aaa', fontSize:11},
+    splitArea:{areaStyle:{color:['rgba(99,102,241,0.04)','rgba(99,102,241,0.08)']}},
+    splitLine:{lineStyle:{color:'#1f2937'}},
+  },
+  series:[{type:'radar', data:[
+    {value:[82, 56, 17, 64, 71, 49], name:'我方胜率', areaStyle:{color:'rgba(16,185,129,0.25)'}, lineStyle:{color:'#10b981'}, itemStyle:{color:'#10b981'}},
+    {value:[18, 44, 83, 36, 29, 51], name:'中数智汇胜率', areaStyle:{color:'rgba(239,68,68,0.18)'}, lineStyle:{color:'#ef4444'}, itemStyle:{color:'#ef4444'}}
+  ]}],
+  legend:{data:['我方胜率','中数智汇胜率'], textStyle:{color:'#aaa'}, bottom:0}
+});
+
+// ========== Track Map ==========
+function renderTrack() {
+  window._trackInit = true;
+  const track = echarts.init(document.getElementById('chart-track'), 'dark');
+  // [注册资本(对数), 对方胜率%, 相遇次数, 成立年份, 名字]
+  const raw = [
+    [Math.log10(30000), 20.6, 34, 2017, '上海生腾数据'],
+    [Math.log10(5000),  33.3, 18, 2015, '浙江有数数智'],
+    [Math.log10(9331),  0,    1,  2003, '普元信息'],
+    [Math.log10(95294), 0,    1,  2005, '软通动力'],
+    [Math.log10(1000),  33.3, 3,  2018, '北京龙盾数据'],
+    [Math.log10(36137), 50,   2,  2014, '深圳微众信用'],
+    [Math.log10(5000),  0,    1,  2015, '金蝶征信'],
+    [Math.log10(1000),  25,   4,  2012, '北京千里马网信'],
+    [Math.log10(3000),  12.5, 8,  2002, '上海大智慧财汇'],
+    [Math.log10(5000),  0,    1,  2010, '北京联源智信'],
+  ];
+  const yearColor = (y) => y < 2010 ? '#6b7280' : y < 2015 ? '#818cf8' : '#34d399';
+  track.setOption({
+    backgroundColor:'transparent',
+    tooltip:{formatter: p => `<b>${p.data[4]}</b><br/>注册资本: ${(Math.pow(10,p.data[0])).toFixed(0)} 万<br/>对方胜率: ${p.data[1]}%<br/>相遇 ${p.data[2]} 次 · ${p.data[3]} 年成立`},
+    grid:{left:60, right:30, top:30, bottom:50},
+    xAxis:{name:'注册资本 (log10·万)', nameTextStyle:{color:'#888'}, axisLabel:{color:'#888'}, splitLine:{lineStyle:{color:'#1f2937'}}},
+    yAxis:{name:'对方胜率 %', nameTextStyle:{color:'#888'}, max:60, axisLabel:{color:'#888'}, splitLine:{lineStyle:{color:'#1f2937'}}},
+    series:[{
+      type:'scatter',
+      data: raw,
+      symbolSize: d => Math.max(14, d[2] * 4),
+      itemStyle:{color: p => yearColor(p.data[3]), opacity:0.75, borderColor:'#fff', borderWidth:0.5},
+      label:{show:true, formatter: p=>p.data[4], position:'top', color:'#ddd', fontSize:11}
+    }]
+  });
+}
+</script>
+</body>
+</html>

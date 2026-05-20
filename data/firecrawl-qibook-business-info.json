@@ -1,0 +1,22 @@
+{
+  "success": true,
+  "data": {
+    "markdown": "![404](https://min.bidata.com.cn/dataapp-ent-wiki-client-public/mp/result3X_602.png)\n\n根据相关法律法规要求，本网站不支持中国大陆以外的地区访问\n\n系统检测到您正在使用非中国大陆地区IP登陆本网站，如有异议请咨询客服\n\n服务时间：工作日 09:00-18:00(北京时间)\n\n客服电话：+86 400-007-6620",
+    "metadata": {
+      "language": "zh-CN",
+      "title": "访问限制",
+      "viewport": "width=device-width, initial-scale=1.0",
+      "scrapeId": "019e42b9-beac-7204-841e-05780b49f2da",
+      "sourceURL": "https://qibook.com/business-info?id=47c85d2be145afa112863e9d4b506223&name=%E5%8C%97%E4%BA%AC%E4%B8%AD%E6%95%B0%E6%99%BA%E6%B1%87%E7%A7%91%E6%8A%80%E8%82%A1%E4%BB%BD%E6%9C%89%E9%99%90%E5%85%AC%E5%8F%B8&type=1&creditCode=91110108599644434U&regNo=110107015066256",
+      "url": "https://qibook.com/business-info?id=47c85d2be145afa112863e9d4b506223&name=%E5%8C%97%E4%BA%AC%E4%B8%AD%E6%95%B0%E6%99%BA%E6%B1%87%E7%A7%91%E6%8A%80%E8%82%A1%E4%BB%BD%E6%9C%89%E9%99%90%E5%85%AC%E5%8F%B8&type=1&creditCode=91110108599644434U&regNo=110107015066256",
+      "statusCode": 403,
+      "error": "Forbidden",
+      "contentType": "text/html",
+      "timezone": "America/New_York",
+      "proxyUsed": "stealth",
+      "creditsUsed": 5,
+      "concurrencyLimited": false
+    },
+    "links": []
+  }
+}

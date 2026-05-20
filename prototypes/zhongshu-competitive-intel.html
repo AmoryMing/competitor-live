@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>中数智汇 · 竞对招采情报原型</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #e6e9f0;
+      --blue: #2454d6;
+      --green: #16845b;
+      --amber: #b7791f;
+      --red: #c2413b;
+      --teal: #0f766e;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 248px 1fr;
+    }
+
+    aside {
+      background: #101828;
+      color: #d0d5dd;
+      padding: 24px 18px;
+    }
+
+    .brand {
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 28px;
+    }
+
+    .nav {
+      display: grid;
+      gap: 8px;
+    }
+
+    .nav button {
+      border: 0;
+      color: #d0d5dd;
+      background: transparent;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .nav button.active {
+      color: #fff;
+      background: #2454d6;
+    }
+
+    main {
+      padding: 24px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .toolbar button,
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .cards {
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+    }
+
+    .card,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .card {
+      padding: 16px;
+    }
+
+    .metric {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .value {
+      margin-top: 8px;
+      font-size: 26px;
+      font-weight: 750;
+    }
+
+    .note {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 17px;
+    }
+
+    .two-col {
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, .85fr);
+      align-items: start;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 12px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: #fafbff;
+    }
+
+    .bar {
+      height: 8px;
+      background: #e9edf8;
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 92px;
+      margin-top: 6px;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      background: var(--blue);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 12px;
+      background: #eef2ff;
+      color: var(--blue);
+      white-space: nowrap;
+    }
+
+    .tag.green { background: #eaf8f2; color: var(--green); }
+    .tag.amber { background: #fff7e6; color: var(--amber); }
+    .tag.red { background: #fff1f0; color: var(--red); }
+    .tag.teal { background: #e6fffb; color: var(--teal); }
+
+    .insight-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .insight {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .insight strong {
+      font-size: 14px;
+    }
+
+    .insight p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .map {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .node {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 124px;
+      background: #fbfcff;
+    }
+
+    .node h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+    }
+
+    .node p {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 10px;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 96px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 0;
+      font-size: 13px;
+    }
+
+    .muted { color: var(--muted); }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { display: none; }
+      .cards, .two-col, .map { grid-template-columns: 1fr; }
+      .topbar { flex-direction: column; }
+      .toolbar { justify-content: flex-start; }
+      .event { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand">竞对招采情报</div>
+      <div class="nav">
+        <button class="active">总览</button>
+        <button>竞对榜</button>
+        <button>招采机会</button>
+        <button>关系火花</button>
+        <button>行动建议</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <h1>北京中数智汇科技股份有限公司</h1>
+          <div class="subtitle">
+            统一社会信用代码 91110108599644434U · 数据来自 qibook 经营信息页 · 当前为字段级原型，真实榜单需登录态接口补齐。
+          </div>
+        </div>
+        <div class="toolbar">
+          <button>按相遇胜率排序</button>
+          <button>近 12 个月</button>
+          <button>导出研判</button>
+        </div>
+      </div>
+
+      <section class="grid cards">
+        <div class="card">
+          <div class="metric">竞对识别</div>
+          <div class="value">待接入</div>
+          <div class="note">字段已确认：竞争企业、相遇胜率、最新竞争日期</div>
+        </div>
+        <div class="card">
+          <div class="metric">招投标样本</div>
+          <div class="value">待接入</div>
+          <div class="note">接口已确认：bidNotice</div>
+        </div>
+        <div class="card">
+          <div class="metric">关系节点</div>
+          <div class="value">3 类</div>
+          <div class="note">客户、供应商、竞争对手</div>
+        </div>
+        <div class="card">
+          <div class="metric">首选产品形态</div>
+          <div class="value">雷达</div>
+          <div class="note">先做排序解释，再做关系网络</div>
+        </div>
+      </section>
+
+      <section class="grid two-col" style="margin-top:16px;">
+        <div class="panel">
+          <h2>竞对榜：按相遇胜率排序</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>竞争对手</th>
+                <th>相遇胜率</th>
+                <th>相遇次数</th>
+                <th>最新竞争</th>
+                <th>解读</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>示例竞对 A</td>
+                <td>
+                  7 / 12
+                  <div class="bar"><span style="width:58%"></span></div>
+                </td>
+                <td>12</td>
+                <td>2026-03</td>
+                <td><span class="tag red">高频强对手</span></td>
+              </tr>
+              <tr>
+                <td>示例竞对 B</td>
+                <td>
+                  4 / 9
+                  <div class="bar"><span style="width:44%"></span></div>
+                </td>
+                <td>9</td>
+                <td>2026-01</td>
+                <td><span class="tag amber">重点防守</span></td>
+              </tr>
+              <tr>
+                <td>示例竞对 C</td>
+                <td>
+                  2 / 8
+                  <div class="bar"><span style="width:25%"></span></div>
+                </td>
+                <td>8</td>
+                <td>2025-11</td>
+                <td><span class="tag green">优势战场</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h2>自动洞察</h2>
+          <div class="insight-list">
+            <div class="insight">
+              <strong>先看相遇次数，再看胜率</strong>
+              <p>低样本高胜率容易误导。产品默认把相遇次数低于 3 次的对象降权，避免把偶发项目当成稳定竞争格局。</p>
+            </div>
+            <div class="insight">
+              <strong>最新竞争日期是预警信号</strong>
+              <p>如果某家企业过去低频、最近连续出现，应标为新进入者，而不是简单排在榜单后面。</p>
+            </div>
+            <div class="insight">
+              <strong>竞对维度要接招采证据</strong>
+              <p>每个结论后面都应能展开到项目、采购人、公告来源，否则只能算描述，不算情报。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:16px;">
+        <h2>招采机会地图</h2>
+        <div class="timeline">
+          <div class="event">
+            <span class="muted">主题聚类</span>
+            <strong>企业数据服务 / 征信 / 招采信息化</strong>
+            <span class="tag teal">适配主业</span>
+          </div>
+          <div class="event">
+            <span class="muted">采购单位</span>
+            <strong>金融、政府、园区、央国企数据治理部门</strong>
+            <span class="tag amber">需真实招标样本验证</span>
+          </div>
+          <div class="event">
+            <span class="muted">行动</span>
+            <strong>用竞对历史中标项目反推资质、报价与交付关键词</strong>
+            <span class="tag green">可产品化</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:16px;">
+        <h2>关系火花：客户 / 供应商 / 竞对</h2>
+        <div class="map">
+          <div class="node">
+            <h3>共同客户</h3>
+            <p>同一采购单位多次出现不同中标方，说明客户需求稳定，但供应商可替换。</p>
+            <span class="tag">找突破口</span>
+          </div>
+          <div class="node">
+            <h3>共同供应商</h3>
+            <p>若竞对与中数智汇共享交付伙伴，可分析合作路径、依赖风险与渠道可能性。</p>
+            <span class="tag amber">需溯源</span>
+          </div>
+          <div class="node">
+            <h3>招标代理</h3>
+            <p>同一代理机构反复发布相关项目时，可能比单个采购单位更能预测机会。</p>
+            <span class="tag green">高价值线索</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

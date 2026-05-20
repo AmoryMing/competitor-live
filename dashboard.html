@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>中数智汇 · 经营情报仪表盘</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+  :root {
+    /* spacing - 4px grid */
+    --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;
+    /* type scale - 6 stops */
+    --f-xs: 10px; --f-sm: 12px; --f-body: 13px; --f-md: 14px; --f-lg: 18px; --f-xl: 28px; --f-2xl: 32px;
+    /* weights */
+    --w-r: 400; --w-m: 500; --w-sb: 600;
+    /* radius - 2 stops */
+    --r-sm: 2px; --r-md: 6px;
+    /* colors - reduced palette */
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --border-soft: #f1f5f9;
+    --text: #0f172a;
+    --text-strong: #020617;
+    --muted: #64748b;
+    --faint: #94a3b8;
+    --ghost: #cbd5e1;
+    /* brand & semantic */
+    --accent: #1e40af;
+    --accent-bg: #dbeafe;
+    --accent-text: #1d4ed8;
+    --warn: #c2410c;
+    --warn-bg: #fff7ed;
+    --neutral-bg: #f1f5f9;
+    --neutral-text: #475569;
+    /* chart series */
+    --c-zs: #1e40af;
+    --c-opp: #64748b;
+    --c-pending: #cbd5e1;
+  }
+  html, body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); font-size: var(--f-body); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); }
+  .kpi-num { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
+  .num-mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .src-note { font-size: var(--f-xs); color: var(--faint); font-weight: var(--w-r); line-height: 1.4; }
+  .stat-label { color: var(--muted); font-size: var(--f-xs); text-transform: uppercase; letter-spacing: 0.04em; font-weight: var(--w-m); }
+  .section-h { font-size: var(--f-lg); font-weight: var(--w-sb); color: var(--text-strong); }
+  .card-h { font-size: var(--f-md); font-weight: var(--w-sb); color: var(--text); }
+  
+  /* tables */
+  table.data { width: 100%; font-size: var(--f-body); border-collapse: collapse; }
+  table.data th { text-align: left; padding: 10px 12px; font-weight: var(--w-m); color: var(--muted); background: #f8fafc; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; white-space: nowrap; font-size: var(--f-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+  table.data th:not([data-sort]) { cursor: default; }
+  table.data th[data-sort]:hover { background: #f1f5f9; color: var(--text); }
+  table.data th.sorted-asc::after { content: " ↑"; color: var(--accent); }
+  table.data th.sorted-desc::after { content: " ↓"; color: var(--accent); }
+  table.data td { padding: 8px 12px; border-bottom: 1px solid var(--border-soft); vertical-align: top; line-height: 1.4; }
+  table.data tr.row-hover:hover td { background: #f8fafc; cursor: pointer; }
+  table.data tr.expanded td, table.data tr.expanded { background: #eef2ff; }
+  
+  /* inputs */
+  .search { width: 220px; padding: 6px 10px; border: 1px solid var(--ghost); border-radius: var(--r-sm); font-size: var(--f-sm); outline: none; background: #fff; }
+  .search:focus { border-color: var(--accent); }
+  .search-wrap { position: relative; display: inline-block; }
+  .search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; line-height: 14px; text-align: center; border-radius: 50%; background: var(--ghost); color: #fff; font-size: 11px; cursor: pointer; display: none; }
+  .search-clear.visible { display: block; }
+  
+  /* badges - 3 colors max */
+  .badge { display: inline-block; font-size: var(--f-xs); padding: 1px 6px; border-radius: var(--r-sm); background: var(--neutral-bg); color: var(--neutral-text); margin-right: 3px; white-space: nowrap; font-weight: var(--w-m); }
+  .badge-accent { background: var(--accent-bg); color: var(--accent-text); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); }
+  
+  /* pills */
+  .pill { display: inline-block; padding: 4px 12px; border-radius: var(--r-md); font-size: var(--f-sm); background: var(--neutral-bg); color: var(--neutral-text); cursor: pointer; user-select: none; font-weight: var(--w-m); }
+  .pill.active { background: var(--text-strong); color: #fff; }
+  .pill:hover:not(.active) { background: var(--ghost); }
+  
+  /* matrix */
+  .matrix { font-size: var(--f-sm); border-collapse: collapse; }
+  .matrix th { font-size: var(--f-xs); color: var(--muted); padding: 8px 6px; vertical-align: bottom; font-weight: var(--w-m); background: #f8fafc; border-bottom: 1px solid var(--border); }
+  .matrix th.row-h { text-align: left; padding-left: 12px; min-width: 180px; }
+  .matrix th.col-h { writing-mode: horizontal-tb; height: auto; text-align: center; padding: 8px 4px; min-width: 64px; max-width: 80px; line-height: 1.3; font-size: 10px; }
+  .matrix th.col-h > .col-name { display: block; word-break: break-all; }
+  .matrix td.cell { text-align: center; padding: 6px 4px; border-right: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); min-width: 64px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .matrix td.cell-z { color: var(--ghost); cursor: default; }
+  .matrix td.cell:hover:not(.cell-z) { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .matrix td.row-label { font-size: var(--f-sm); padding: 8px 12px 8px 12px; white-space: nowrap; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border-soft); }
+  .matrix td.row-sum { background: #f8fafc; font-weight: var(--w-sb); border-bottom: 1px solid var(--border-soft); }
+  
+  /* detail */
+  .detail-panel { background: #f8fafc; padding: 12px 16px; border-left: 3px solid var(--accent); font-size: var(--f-sm); }
+  
+  /* expand icon */
+  .expand-icon { color: var(--faint); cursor: pointer; user-select: none; padding: 0 4px; font-family: ui-monospace, monospace; }
+  .expand-icon:hover { color: var(--accent); }
+  
+  /* industry bars */
+  .indust-row { display: grid; grid-template-columns: 130px 1fr 36px 50px; align-items: center; gap: 8px; padding: 5px 0; font-size: var(--f-sm); }
+  .indust-bar-track { height: 16px; background: var(--border-soft); border-radius: 1px; overflow: hidden; }
+  .indust-bar { height: 100%; background: var(--accent); }
+  .indust-bar.bank { background: #1e40af; }
+  .indust-bar.telco { background: #0e7490; }
+  .indust-bar.tech { background: #475569; }
+  .indust-bar.other { background: #94a3b8; }
+  
+  /* help */
+  .help-pop { position: absolute; right: 0; top: 32px; background: var(--text-strong); color: #fff; padding: 12px 16px; border-radius: var(--r-md); font-size: var(--f-sm); width: 320px; line-height: 1.5; z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  .help-pop::before { content: ''; position: absolute; right: 16px; top: -6px; width: 12px; height: 12px; background: var(--text-strong); transform: rotate(45deg); }
+  
+  /* segmented */
+  .seg { display: inline-flex; background: var(--neutral-bg); border-radius: var(--r-md); padding: 2px; gap: 2px; }
+  .seg > button { padding: 4px 12px; font-size: var(--f-sm); font-weight: var(--w-m); border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; border: 0; }
+  .seg > button.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  
+  /* empty state */
+  .empty-state { padding: 32px 16px; text-align: center; color: var(--faint); font-size: var(--f-sm); }
+  .empty-state a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  
+  /* error banner */
+  .err-banner { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 16px; border-radius: var(--r-md); font-size: var(--f-sm); }
+  
+  /* responsive */
+  @media (max-width: 1280px) {
+    .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; }
+    .grid-3 { grid-template-columns: repeat(2, 1fr) !important; }
+  }
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr) !important; }
+    .grid-3, .grid-2 { grid-template-columns: 1fr !important; }
+    .matrix th.col-h { writing-mode: vertical-rl; transform: rotate(180deg); height: 80px; }
+  }
+  
+  /* print */
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .card { break-inside: avoid; border: 1px solid #ddd; }
+  }
+</style>
+</head>
+<body>
+
+<header class="px-6 py-3 border-b border-slate-200 bg-white relative">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="section-h">北京中数智汇科技股份有限公司 · 经营情报仪表盘</h1>
+      <div class="src-note mt-1">数据源 qibook.com · 抓取 <span id="scrape-time"></span> · 报表日期 2026-05-20</div>
+    </div>
+    <div class="flex items-center gap-3 no-print">
+      <div class="text-xs text-slate-500">时间窗口：</div>
+      <div class="seg" id="time-seg">
+        <button data-range="30">近 30 天</button>
+        <button data-range="90" class="active">近 90 天</button>
+        <button data-range="365">近 1 年</button>
+        <button data-range="all">全部</button>
+      </div>
+      <button id="help-btn" class="text-xs px-3 py-1.5 border border-slate-300 rounded hover:bg-slate-50">? 帮助</button>
+      <button onclick="window.print()" class="text-xs px-3 py-1.5 border border-slate-300 rounded hover:bg-slate-50">打印</button>
+    </div>
+  </div>
+  <div id="help-pop" class="help-pop" style="display:none;">
+    <div class="font-semibold mb-2">如何阅读本仪表盘</div>
+    <div class="space-y-1">
+      <div>· 顶部 6 KPI 按"现状→规模→新威胁→新增量→头号对手→数据信任"排列</div>
+      <div>· 矩阵：行=客户、列=对手，数字=对手在该客户处中标次数</div>
+      <div>· 点击矩阵单元格 → 跳转对手主表对应行</div>
+      <div>· 点击月度折线 → 过滤下方流水表至该月</div>
+      <div>· 时间窗口影响所有 KPI 与流水（不影响累计字段如"相遇胜率"）</div>
+    </div>
+  </div>
+</header>
+
+<div id="err-region"></div>
+
+<main class="px-6 py-5 space-y-5">
+
+<!-- ============ KPI 6 格 ============ -->
+<section>
+  <div class="kpi-grid grid gap-3" style="grid-template-columns: 1.6fr 1.6fr 1fr 1fr 1.3fr 0.9fr;" id="kpi-row"></div>
+</section>
+
+<!-- ============ 矩阵 ============ -->
+<section class="card" style="padding: var(--s-4);">
+  <div class="flex items-start justify-between mb-2">
+    <div>
+      <div class="card-h">客户 × 对手 交叉矩阵</div>
+      <div class="src-note mt-1">行=招标人 · 列=主要对手 · 单元格=该对手在该客户处中标记录数 · 颜色深浅 = 出现频次</div>
+    </div>
+  </div>
+  <div style="overflow-x: auto;">
+    <table class="matrix" id="matrix-table"></table>
+  </div>
+  <div class="src-note mt-2" style="padding-top: var(--s-2); border-top: 1px solid var(--border-soft);">
+    ⓘ 重要口径：本矩阵仅基于 winner 字段反推。qibook 未公开"候选人完整列表"，故无法显示"中数中标 + 对手陪标"的明细。中数自己中标的 <span id="zs-win-bids" class="num-mono">—</span> 条招投标里，对手陪标记录在公开字段中不可见 —— **稀疏 ≠ 安全**。
+  </div>
+</section>
+
+<!-- ============ 对手主表 ============ -->
+<section class="card" style="padding: var(--s-4);">
+  <div class="flex items-center justify-between mb-2 gap-3 flex-wrap">
+    <div>
+      <div class="card-h">主要竞争对手</div>
+      <div class="src-note mt-1">默认显示相遇 ≥3 次（信噪比） · 点击 ▸ 展开详情 · 表头可排序</div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="search-wrap">
+        <input id="comp-search" type="text" placeholder="搜索对手名…（ESC 清除）" class="search" />
+        <span id="comp-search-clear" class="search-clear">×</span>
+      </div>
+      <div class="seg" id="scope-seg">
+        <button data-scope="meaningful" class="active">主要 (met≥3)</button>
+        <button data-scope="all">全部 75 家</button>
+        <button data-scope="newcomer">新进入者</button>
+      </div>
+      <button id="collapse-all" class="text-xs px-2 py-1 border border-slate-300 rounded hover:bg-slate-50" style="display:none;">全部收起</button>
+    </div>
+  </div>
+  <div style="max-height: 520px; overflow: auto;">
+    <table class="data" id="comp-table">
+      <thead><tr>
+        <th></th>
+        <th data-sort="rank">#</th>
+        <th data-sort="name">企业名称</th>
+        <th data-sort="winRate">相遇胜率</th>
+        <th data-sort="met" class="text-right">相遇</th>
+        <th data-sort="zsWins" class="text-right">中数胜</th>
+        <th data-sort="wins" class="text-right">对方胜</th>
+        <th data-sort="ratePct" class="text-right">对方胜率</th>
+        <th data-sort="founded">成立</th>
+        <th data-sort="capMan" class="text-right">注资(万)</th>
+        <th data-sort="latestCompete">最新竞争</th>
+        <th>标签</th>
+      </tr></thead>
+      <tbody id="comp-tbody"></tbody>
+    </table>
+  </div>
+  <div class="flex items-center justify-between mt-2" style="font-size: var(--f-xs); color: var(--muted);">
+    <span><span id="comp-shown">—</span> · 总 75 条</span>
+    <span class="src-note">字段口径：相遇胜率 = 对方中标 / 共同参与次数 · met&lt;3 时胜率不显示（样本不足）</span>
+  </div>
+</section>
+
+<!-- ============ 月度节奏 ============ -->
+<section class="card" style="padding: var(--s-4);">
+  <div class="flex items-center justify-between mb-2">
+    <div>
+      <div class="card-h">招投标月度节奏</div>
+      <div class="src-note mt-1">点击柱体 → 过滤下方流水表至该月份</div>
+    </div>
+    <div class="seg" id="monthly-seg">
+      <button data-range="24" class="active">近 24 月</button>
+      <button data-range="12">近 12 月</button>
+      <button data-range="all">全部</button>
+    </div>
+  </div>
+  <div id="chart-monthly" style="height: 280px;"></div>
+</section>
+
+<!-- ============ 行业 + 新进入者 ============ -->
+<section class="grid-3 grid gap-4" style="grid-template-columns: 2fr 1fr;">
+  <div class="card" style="padding: var(--s-4);">
+    <div class="card-h">客户行业分层</div>
+    <div class="src-note mb-2 mt-1">基于 122 家客户名 keyword 规则归类</div>
+    <div id="industry-bars"></div>
+  </div>
+  <div class="card" style="padding: var(--s-4);">
+    <div class="card-h">新进入者</div>
+    <div class="src-note mb-2 mt-1">成立 ≤3 年（2022 后）的对手</div>
+    <div id="new-entrants" class="space-y-3"></div>
+  </div>
+</section>
+
+<!-- ============ 双重身份 ============ -->
+<section class="card" style="padding: var(--s-4);">
+  <div class="card-h mb-1">双重身份记录</div>
+  <div class="src-note mb-2">对手同时出现在其他经营信息字段</div>
+  <div id="dual-role" class="space-y-1" style="font-size: var(--f-sm);"></div>
+</section>
+
+<!-- ============ 流水 ============ -->
+<section class="grid-2 grid gap-4" style="grid-template-columns: 1fr 1fr;">
+  <div class="card" style="padding: var(--s-4);">
+    <div class="flex items-center justify-between mb-2">
+      <div>
+        <div class="card-h">对手作为"中标人"</div>
+        <div class="src-note mt-1" id="winner-note">qibook 字段：金额单位为原文 · <span id="winner-count">—</span></div>
+      </div>
+      <div class="search-wrap">
+        <input id="winner-search" type="text" placeholder="搜索招标人/对手…" class="search" style="width:180px;" />
+        <span id="winner-search-clear" class="search-clear">×</span>
+      </div>
+    </div>
+    <table class="data" id="winner-table">
+      <thead><tr>
+        <th data-sort="date">日期</th>
+        <th data-sort="tenderer">招标人</th>
+        <th data-sort="winner">中标对手</th>
+        <th data-sort="amount" class="text-right">金额</th>
+      </tr></thead>
+      <tbody id="winner-tbody"></tbody>
+    </table>
+  </div>
+  <div class="card" style="padding: var(--s-4);">
+    <div class="flex items-center justify-between mb-2">
+      <div>
+        <div class="card-h">对手作为"招标人"</div>
+        <div class="src-note mt-1" id="tenderer-note">对手反过来成为中数的甲方 · <span id="tenderer-count">—</span></div>
+      </div>
+      <div class="search-wrap">
+        <input id="tenderer-search" type="text" placeholder="搜索…" class="search" style="width:180px;" />
+        <span id="tenderer-search-clear" class="search-clear">×</span>
+      </div>
+    </div>
+    <table class="data" id="tenderer-table">
+      <thead><tr>
+        <th data-sort="date">日期</th>
+        <th data-sort="tenderer">招标对手</th>
+        <th data-sort="winner">中标人</th>
+        <th data-sort="amount" class="text-right">金额</th>
+      </tr></thead>
+      <tbody id="tenderer-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="text-center py-5 border-t border-slate-200 src-note">
+  事实呈现 · 不含评分 / 推荐 · 数据完全 inline · 所有 KPI 由 payload 实时计算 · v4
+</footer>
+</main>
+
+<script id="payload" type="application/json">{"meta":{"entity":"北京中数智汇科技股份有限公司","creditCode":"91110108599644434U","scrapedAt":"2026-05-20T00:52:11.541Z","today":"2026-05-20"},"kpi":{"bankTotal":58,"bankPct":47.5,"totalCustomers":122,"twelveMonthAmount":45045255.080000006,"twelveMonthSample":28,"totalBids":495,"newQuarterCompetitors":4,"newQuarterBanks":0,"shshengRecent90d":0,"totalMet":191,"totalZsWins":149},"industryDist":{"担保":1,"国有大行":8,"城商行":26,"股份制银行":12,"央企":6,"保险":3,"农商行/农信社":9,"资管/AMC":1,"租赁":2,"电信运营商":18,"政策性银行":3,"招标中介":1,"科技/数据公司":14,"证券/期货/基金":4,"地方国企/金控":5,"政府/事业单位":2,"互联网":1,"征信同业":2,"消费金融":1,"信托":1,"支付/清算":2},"bankSubtypes":["国有大行","股份制银行","城商行","农商行/农信社","政策性银行","村镇银行"],"monthly":{"2026-05":{"zs_win":2,"opp_win":0,"pending":0,"total":2},"2026-04":{"zs_win":3,"opp_win":0,"pending":4,"total":7},"2026-03":{"zs_win":6,"opp_win":0,"pending":4,"total":10},"2026-02":{"zs_win":3,"opp_win":1,"pending":2,"total":6},"2026-01":{"zs_win":7,"opp_win":0,"pending":1,"total":8},"2025-12":{"zs_win":10,"opp_win":0,"pending":5,"total":15},"2025-11":{"zs_win":10,"opp_win":1,"pending":4,"total":15},"2025-10":{"zs_win":9,"opp_win":1,"pending":7,"total":17},"2025-09":{"zs_win":9,"opp_win":0,"pending":3,"total":12},"2025-08":{"zs_win":3,"opp_win":0,"pending":5,"total":8},"2025-07":{"zs_win":10,"opp_win":0,"pending":4,"total":14},"2025-06":{"zs_win":8,"opp_win":1,"pending":6,"total":15},"2025-05":{"zs_win":6,"opp_win":2,"pending":10,"total":18},"2025-04":{"zs_win":3,"opp_win":0,"pending":1,"total":4},"2025-03":{"zs_win":4,"opp_win":0,"pending":4,"total":8},"2025-02":{"zs_win":2,"opp_win":1,"pending":4,"total":7},"2025-01":{"zs_win":7,"opp_win":0,"pending":1,"total":8},"2024-12":{"zs_win":5,"opp_win":1,"pending":4,"total":10},"2024-11":{"zs_win":4,"opp_win":0,"pending":4,"total":8},"2024-10":{"zs_win":7,"opp_win":0,"pending":4,"total":11},"2024-09":{"zs_win":6,"opp_win":0,"pending":1,"total":7},"2024-08":{"zs_win":3,"opp_win":0,"pending":3,"total":6},"2024-07":{"zs_win":4,"opp_win":1,"pending":2,"total":7},"2024-06":{"zs_win":4,"opp_win":0,"pending":0,"total":4},"2024-05":{"zs_win":3,"opp_win":0,"pending":1,"total":4},"2024-04":{"zs_win":4,"opp_win":0,"pending":1,"total":5},"2024-03":{"zs_win":3,"opp_win":0,"pending":1,"total":4},"2024-01":{"zs_win":8,"opp_win":0,"pending":8,"total":16},"2023-12":{"zs_win":11,"opp_win":0,"pending":3,"total":14},"2023-11":{"zs_win":2,"opp_win":0,"pending":5,"total":7},"2023-10":{"zs_win":3,"opp_win":0,"pending":1,"total":4},"2023-09":{"zs_win":5,"opp_win":0,"pending":4,"total":9},"2023-08":{"zs_win":3,"opp_win":0,"pending":1,"total":4},"2023-07":{"zs_win":2,"opp_win":0,"pending":1,"total":3},"2023-06":{"zs_win":1,"opp_win":1,"pending":2,"total":4},"2023-05":{"zs_win":3,"opp_win":0,"pending":3,"total":6},"2023-04":{"zs_win":3,"opp_win":0,"pending":2,"total":5},"2023-03":{"zs_win":5,"opp_win":0,"pending":2,"total":7},"2023-02":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2023-01":{"zs_win":3,"opp_win":0,"pending":2,"total":5},"2022-12":{"zs_win":7,"opp_win":0,"pending":4,"total":11},"2022-11":{"zs_win":3,"opp_win":0,"pending":0,"total":3},"2022-10":{"zs_win":2,"opp_win":0,"pending":3,"total":5},"2022-09":{"zs_win":8,"opp_win":0,"pending":0,"total":8},"2022-08":{"zs_win":2,"opp_win":0,"pending":1,"total":3},"2022-07":{"zs_win":4,"opp_win":0,"pending":3,"total":7},"2022-06":{"zs_win":4,"opp_win":0,"pending":2,"total":6},"2022-05":{"zs_win":4,"opp_win":0,"pending":0,"total":4},"2022-04":{"zs_win":3,"opp_win":0,"pending":2,"total":5},"2022-02":{"zs_win":4,"opp_win":0,"pending":1,"total":5},"2022-01":{"zs_win":3,"opp_win":0,"pending":0,"total":3},"2021-12":{"zs_win":1,"opp_win":1,"pending":2,"total":4},"2021-11":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2021-10":{"zs_win":2,"opp_win":1,"pending":2,"total":5},"2021-09":{"zs_win":1,"opp_win":0,"pending":3,"total":4},"2021-08":{"zs_win":11,"opp_win":0,"pending":4,"total":15},"2021-07":{"zs_win":2,"opp_win":0,"pending":4,"total":6},"2021-06":{"zs_win":1,"opp_win":0,"pending":3,"total":4},"2021-05":{"zs_win":2,"opp_win":0,"pending":2,"total":4},"2021-04":{"zs_win":1,"opp_win":0,"pending":2,"total":3},"2021-02":{"zs_win":2,"opp_win":0,"pending":0,"total":2},"2021-01":{"zs_win":1,"opp_win":0,"pending":1,"total":2},"2020-12":{"zs_win":0,"opp_win":0,"pending":3,"total":3},"2020-11":{"zs_win":2,"opp_win":0,"pending":2,"total":4},"2020-09":{"zs_win":3,"opp_win":0,"pending":0,"total":3},"2020-08":{"zs_win":1,"opp_win":0,"pending":2,"total":3},"2020-07":{"zs_win":2,"opp_win":0,"pending":1,"total":3},"2020-06":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2020-05":{"zs_win":1,"opp_win":0,"pending":1,"total":2},"2020-04":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2020-03":{"zs_win":0,"opp_win":0,"pending":2,"total":2},"2020-02":{"zs_win":0,"opp_win":0,"pending":1,"total":1},"2019-12":{"zs_win":2,"opp_win":0,"pending":1,"total":3},"2019-11":{"zs_win":0,"opp_win":0,"pending":4,"total":4},"2019-10":{"zs_win":1,"opp_win":0,"pending":1,"total":2},"2019-08":{"zs_win":3,"opp_win":0,"pending":0,"total":3},"2019-07":{"zs_win":0,"opp_win":0,"pending":2,"total":2},"2019-06":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2019-05":{"zs_win":1,"opp_win":0,"pending":4,"total":5},"2019-01":{"zs_win":3,"opp_win":0,"pending":0,"total":3},"2018-11":{"zs_win":0,"opp_win":0,"pending":2,"total":2},"2018-10":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2018-07":{"zs_win":0,"opp_win":0,"pending":1,"total":1},"2018-05":{"zs_win":0,"opp_win":0,"pending":1,"total":1},"2018-03":{"zs_win":0,"opp_win":0,"pending":1,"total":1},"2018-01":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2017-12":{"zs_win":2,"opp_win":0,"pending":0,"total":2},"2017-11":{"zs_win":0,"opp_win":0,"pending":1,"total":1},"2017-10":{"zs_win":0,"opp_win":0,"pending":2,"total":2},"2016-11":{"zs_win":1,"opp_win":0,"pending":0,"total":1},"2015-12":{"zs_win":1,"opp_win":0,"pending":0,"total":1}},"newEntrants":[{"rank":20,"name":"河北省征信有限公司","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2022-12-25","foundedYear":2022,"capital":"6,330万人民币","capMan":6330.0,"latestCompete":"2025-11-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":true,"meaningful":false},{"rank":29,"name":"广东汉数科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2022-06-15","foundedYear":2022,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2025-08-11","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":true,"meaningful":false},{"rank":46,"name":"上海库帕思科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2024-03-26","foundedYear":2024,"capital":"31,110.9214万人民币","capMan":31110.9214,"latestCompete":"2024-12-20","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":true,"meaningful":false}],"competitors":[{"rank":1,"name":"上海生腾数据科技有限公司","winRate":"7/34","wins":7,"zsWins":27,"met":34,"ratePct":20.6,"founded":"2017-08-01","foundedYear":2017,"capital":"30,000万人民币","capMan":30000.0,"latestCompete":"2026-04-17","isSupplier":false,"isCustomer":false,"asWinnerCount":2,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":2,"name":"浙江有数数智科技有限公司","winRate":"6/18","wins":6,"zsWins":12,"met":18,"ratePct":33.3,"founded":"2015-04-27","foundedYear":2015,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2026-04-17","isSupplier":false,"isCustomer":false,"asWinnerCount":4,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":3,"name":"普元信息技术股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2003-03-26","foundedYear":2003,"capital":"9,331.6713万人民币","capMan":9331.6713,"latestCompete":"2026-04-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":4,"name":"软通动力信息技术(集团)股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2005-11-04","foundedYear":2005,"capital":"95,294.1177万人民币","capMan":95294.1177,"latestCompete":"2026-04-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":5,"name":"北京龙盾数据有限公司","winRate":"1/3","wins":1,"zsWins":2,"met":3,"ratePct":33.3,"founded":"2018-05-16","foundedYear":2018,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2026-04-10","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":6,"name":"深圳微众信用科技股份有限公司","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2014-09-29","foundedYear":2014,"capital":"36,137.7392万人民币","capMan":36137.7392,"latestCompete":"2026-04-09","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":7,"name":"金蝶征信有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2015-05-22","foundedYear":2015,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2026-04-09","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":8,"name":"北京千里马网信科技有限公司","winRate":"1/4","wins":1,"zsWins":3,"met":4,"ratePct":25.0,"founded":"2012-03-13","foundedYear":2012,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2026-03-19","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":9,"name":"上海大智慧财汇数据科技有限公司","winRate":"1/8","wins":1,"zsWins":7,"met":8,"ratePct":12.5,"founded":"2002-12-11","foundedYear":2002,"capital":"3,000万人民币","capMan":3000.0,"latestCompete":"2026-03-17","isSupplier":true,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":10,"name":"北京联源智信征信服务有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2010-06-10","foundedYear":2010,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2026-03-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":11,"name":"福建新大陆软件工程有限公司","winRate":"2/2","wins":2,"zsWins":0,"met":2,"ratePct":null,"founded":"2002-01-29","foundedYear":2002,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2026-02-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":12,"name":"数库(深圳)科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2020-11-23","foundedYear":2020,"capital":"500万人民币","capMan":500.0,"latestCompete":"2026-01-20","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":13,"name":"上海凭安征信服务有限公司","winRate":"0/4","wins":0,"zsWins":4,"met":4,"ratePct":0.0,"founded":"2014-10-16","foundedYear":2014,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2025-12-31","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":14,"name":"智慧芽信息科技(苏州)有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2010-12-16","foundedYear":2010,"capital":"53,500万人民币","capMan":53500.0,"latestCompete":"2025-12-23","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":15,"name":"北京飞马银泉科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2018-10-11","foundedYear":2018,"capital":"500万人民币","capMan":500.0,"latestCompete":"2025-12-11","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":16,"name":"深圳华付技术股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2015-07-01","foundedYear":2015,"capital":"5,840.7202万人民币","capMan":5840.7202,"latestCompete":"2025-11-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":17,"name":"北京新涌激算科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2018-05-22","foundedYear":2018,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2025-11-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":18,"name":"上海创蓝云智信息科技股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2011-04-19","foundedYear":2011,"capital":"6,000万人民币","capMan":6000.0,"latestCompete":"2025-11-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":19,"name":"上海安硕企业征信服务有限公司","winRate":"3/8","wins":3,"zsWins":5,"met":8,"ratePct":37.5,"founded":"2015-02-16","foundedYear":2015,"capital":"6,250万人民币","capMan":6250.0,"latestCompete":"2025-11-13","isSupplier":false,"isCustomer":false,"asWinnerCount":2,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":20,"name":"河北省征信有限公司","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2022-12-25","foundedYear":2022,"capital":"6,330万人民币","capMan":6330.0,"latestCompete":"2025-11-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":true,"meaningful":false},{"rank":21,"name":"深圳前海征信中心股份有限公司","winRate":"1/1","wins":1,"zsWins":0,"met":1,"ratePct":null,"founded":"2013-08-08","foundedYear":2013,"capital":"34,507.5万人民币","capMan":34507.5,"latestCompete":"2025-10-22","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":22,"name":"天创信用服务有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2015-04-02","foundedYear":2015,"capital":"7,584.443934万人民币","capMan":7584.443934,"latestCompete":"2025-10-20","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":23,"name":"企查查科技股份有限公司","winRate":"1/3","wins":1,"zsWins":2,"met":3,"ratePct":33.3,"founded":"2014-03-12","foundedYear":2014,"capital":"36,225万人民币","capMan":36225.0,"latestCompete":"2025-10-09","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":24,"name":"上海理想信息产业(集团)有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"1999-04-12","foundedYear":1999,"capital":"21,000万人民币","capMan":21000.0,"latestCompete":"2025-09-24","isSupplier":false,"isCustomer":true,"asWinnerCount":0,"asTendererCount":2,"isNewEntrant":false,"meaningful":false},{"rank":25,"name":"上海德佳通信技术有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2003-09-30","foundedYear":2003,"capital":"200万人民币","capMan":200.0,"latestCompete":"2025-09-24","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":26,"name":"中诚信征信有限公司","winRate":"0/2","wins":0,"zsWins":2,"met":2,"ratePct":null,"founded":"2005-03-23","foundedYear":2005,"capital":"6,694.1512万人民币","capMan":6694.1512,"latestCompete":"2025-09-15","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":27,"name":"郑州埃文科技有限公司","winRate":"1/3","wins":1,"zsWins":2,"met":3,"ratePct":33.3,"founded":"2012-08-31","foundedYear":2012,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2025-08-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":28,"name":"江苏舍恩伯格信息科技有限公司","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2021-02-09","foundedYear":2021,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2025-08-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":29,"name":"广东汉数科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2022-06-15","foundedYear":2022,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2025-08-11","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":true,"meaningful":false},{"rank":30,"name":"杭州同花顺数据开发有限公司","winRate":"0/3","wins":0,"zsWins":3,"met":3,"ratePct":0.0,"founded":"2011-01-28","foundedYear":2011,"capital":"20,766万人民币","capMan":20766.0,"latestCompete":"2025-08-08","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":31,"name":"浙江同信企业征信服务有限公司","winRate":"0/2","wins":0,"zsWins":2,"met":2,"ratePct":null,"founded":"2020-03-30","foundedYear":2020,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2025-07-11","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":32,"name":"百行征信有限公司","winRate":"2/2","wins":2,"zsWins":0,"met":2,"ratePct":null,"founded":"2018-03-19","foundedYear":2018,"capital":"100,000万人民币","capMan":100000.0,"latestCompete":"2025-06-23","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":33,"name":"陕西融信信用管理有限公司","winRate":"1/1","wins":1,"zsWins":0,"met":1,"ratePct":null,"founded":"2012-08-20","foundedYear":2012,"capital":"3,000万人民币","capMan":3000.0,"latestCompete":"2025-06-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":34,"name":"上海恒生聚源数据服务有限公司","winRate":"0/3","wins":0,"zsWins":3,"met":3,"ratePct":0.0,"founded":"2000-09-26","foundedYear":2000,"capital":"13,923.2591万人民币","capMan":13923.2591,"latestCompete":"2025-05-30","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":35,"name":"商业信用中心","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2017-07-06","foundedYear":2017,"capital":"10万人民币","capMan":10.0,"latestCompete":"2025-05-29","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":36,"name":"元素数智(北京)信息技术有限责任公司","winRate":"3/11","wins":3,"zsWins":8,"met":11,"ratePct":27.3,"founded":"2013-02-19","foundedYear":2013,"capital":"5,006万人民币","capMan":5006.0,"latestCompete":"2025-05-20","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":37,"name":"北京金堤征信服务有限公司","winRate":"0/3","wins":0,"zsWins":3,"met":3,"ratePct":0.0,"founded":"2016-07-21","foundedYear":2016,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2025-05-20","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":38,"name":"北京宇信科技集团股份有限公司","winRate":"0/2","wins":0,"zsWins":2,"met":2,"ratePct":null,"founded":"2006-10-19","foundedYear":2006,"capital":"70,405.706万人民币","capMan":70405.706,"latestCompete":"2025-05-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":39,"name":"中电金信软件有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2011-01-26","foundedYear":2011,"capital":"50,000万人民币","capMan":50000.0,"latestCompete":"2025-05-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":40,"name":"安徽省征信股份有限公司","winRate":"0/2","wins":0,"zsWins":2,"met":2,"ratePct":null,"founded":"2016-03-22","foundedYear":2016,"capital":"50,000万人民币","capMan":50000.0,"latestCompete":"2025-05-08","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":41,"name":"深圳市全维度技术有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2014-07-09","foundedYear":2014,"capital":"1,024万人民币","capMan":1024.0,"latestCompete":"2025-02-18","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":42,"name":"天翼数智科技(北京)有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2016-12-14","foundedYear":2016,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2025-02-12","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":43,"name":"中胜信用管理有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2014-12-11","foundedYear":2014,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2025-02-12","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":44,"name":"北京奥德塔数据科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2017-02-10","foundedYear":2017,"capital":"1,129.41万人民币","capMan":1129.41,"latestCompete":"2025-01-02","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":45,"name":"天翼征信有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2014-12-11","foundedYear":2014,"capital":"5,000万人民币","capMan":5000.0,"latestCompete":"2024-12-20","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":2,"isNewEntrant":false,"meaningful":false},{"rank":46,"name":"上海库帕思科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2024-03-26","foundedYear":2024,"capital":"31,110.9214万人民币","capMan":31110.9214,"latestCompete":"2024-12-20","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":true,"meaningful":false},{"rank":47,"name":"迈容智能科技(上海)有限公司","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2017-09-12","foundedYear":2017,"capital":"1,030.9278万人民币","capMan":1030.9278,"latestCompete":"2024-12-17","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":48,"name":"北京晓商科技有限公司","winRate":"0/2","wins":0,"zsWins":2,"met":2,"ratePct":null,"founded":"2017-05-26","foundedYear":2017,"capital":"300万人民币","capMan":300.0,"latestCompete":"2024-10-21","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":49,"name":"安徽智侒信信息技术有限公司","winRate":"1/2","wins":1,"zsWins":1,"met":2,"ratePct":null,"founded":"2010-08-13","foundedYear":2010,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2024-08-15","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":50,"name":"上海信数科技有限公司","winRate":"1/1","wins":1,"zsWins":0,"met":1,"ratePct":null,"founded":"2015-05-27","foundedYear":2015,"capital":"1,556.76万人民币","capMan":1556.76,"latestCompete":"2024-08-15","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":51,"name":"数库(上海)科技有限公司","winRate":"0/4","wins":0,"zsWins":4,"met":4,"ratePct":0.0,"founded":"2009-09-04","foundedYear":2009,"capital":"9,784.5993万人民币","capMan":9784.5993,"latestCompete":"2024-08-08","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":52,"name":"北京视野智慧数字科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2014-11-18","foundedYear":2014,"capital":"405.1536万人民币","capMan":405.1536,"latestCompete":"2024-08-08","isSupplier":false,"isCustomer":false,"asWinnerCount":1,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":53,"name":"上海水滴征信服务有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2015-08-31","foundedYear":2015,"capital":"6,250万人民币","capMan":6250.0,"latestCompete":"2024-07-05","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":54,"name":"上海宇辰科技发展有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2001-04-09","foundedYear":2001,"capital":"1,406万人民币","capMan":1406.0,"latestCompete":"2024-01-18","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":55,"name":"北京道隆华尔软件股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2006-03-06","foundedYear":2006,"capital":"2,345.21万人民币","capMan":2345.21,"latestCompete":"2023-12-08","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":56,"name":"中资检验认证有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2021-05-10","foundedYear":2021,"capital":"5,882.35万人民币","capMan":5882.35,"latestCompete":"2023-12-05","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":57,"name":"上海鸿冠信息科技股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2006-09-07","foundedYear":2006,"capital":"2,634.5663万人民币","capMan":2634.5663,"latestCompete":"2023-11-23","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":58,"name":"普望(上海)信息科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2013-01-21","foundedYear":2013,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2023-11-23","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":59,"name":"北京天特信科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2015-09-14","foundedYear":2015,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2023-11-20","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":60,"name":"新讯数字科技(杭州)有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2000-02-22","foundedYear":2000,"capital":"10,000万人民币","capMan":10000.0,"latestCompete":"2023-11-10","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":61,"name":"广州赛立信资讯服务有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2000-08-25","foundedYear":2000,"capital":"500万人民币","capMan":500.0,"latestCompete":"2023-11-10","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":62,"name":"联合赤道环境评价股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2015-12-29","foundedYear":2015,"capital":"6,000万人民币","capMan":6000.0,"latestCompete":"2023-09-22","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":63,"name":"上海金仕达软件科技股份有限公司","winRate":"1/1","wins":1,"zsWins":0,"met":1,"ratePct":null,"founded":"1995-02-17","foundedYear":1995,"capital":"38,890.5831万人民币","capMan":38890.5831,"latestCompete":"2023-09-01","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":64,"name":"深圳市信联征信有限公司","winRate":"1/1","wins":1,"zsWins":0,"met":1,"ratePct":null,"founded":"2015-04-23","foundedYear":2015,"capital":"9,000万人民币","capMan":9000.0,"latestCompete":"2023-07-31","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":65,"name":"北京大唐神州科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2009-10-28","foundedYear":2009,"capital":"1,200万人民币","capMan":1200.0,"latestCompete":"2023-04-20","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":66,"name":"深圳市长亮科技股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2002-04-28","foundedYear":2002,"capital":"81,272.472万人民币","capMan":81272.472,"latestCompete":"2023-04-20","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":67,"name":"上海安硕信息技术股份有限公司","winRate":"2/7","wins":2,"zsWins":5,"met":7,"ratePct":28.6,"founded":"2001-09-25","foundedYear":2001,"capital":"13,843.905万人民币","capMan":13843.905,"latestCompete":"2023-04-13","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":68,"name":"紫金诚征信有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2019-04-15","foundedYear":2019,"capital":"2,000万人民币","capMan":2000.0,"latestCompete":"2023-03-28","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":69,"name":"万得信息技术股份有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2005-04-04","foundedYear":2005,"capital":"63,724.4498万人民币","capMan":63724.4498,"latestCompete":"2023-01-06","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":70,"name":"颖投信息科技(上海)有限公司","winRate":"1/1","wins":1,"zsWins":0,"met":1,"ratePct":null,"founded":"2017-01-03","foundedYear":2017,"capital":"6,000万美元","capMan":6000.0,"latestCompete":"2022-12-19","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":71,"name":"北京博思致新互联网科技有限责任公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2016-06-08","foundedYear":2016,"capital":"1,000万人民币","capMan":1000.0,"latestCompete":"2022-12-08","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":72,"name":"长春市旭日中天科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2014-09-18","foundedYear":2014,"capital":"200万人民币","capMan":200.0,"latestCompete":"2022-12-08","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":73,"name":"神州数码融信软件有限公司","winRate":"0/3","wins":0,"zsWins":3,"met":3,"ratePct":0.0,"founded":"2006-03-20","foundedYear":2006,"capital":"50,000万人民币","capMan":50000.0,"latestCompete":"2022-10-18","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":true},{"rank":74,"name":"北京中科五极数据科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2016-10-08","foundedYear":2016,"capital":"153.85万人民币","capMan":153.85,"latestCompete":"2022-07-29","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false},{"rank":75,"name":"北京商盾科技有限公司","winRate":"0/1","wins":0,"zsWins":1,"met":1,"ratePct":null,"founded":"2020-11-18","foundedYear":2020,"capital":"100万人民币","capMan":100.0,"latestCompete":"2022-02-11","isSupplier":false,"isCustomer":false,"asWinnerCount":0,"asTendererCount":0,"isNewEntrant":false,"meaningful":false}],"customers":[{"name":"重庆市小微企业融资担保有限公司","legalRep":"姚卫","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2026-01-30","source":"招投标","industry":"担保"},{"name":"交通银行股份有限公司","legalRep":"任德奇","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"22.41","time":"2026-01-27","source":"招投标","industry":"国有大行"},{"name":"江苏银行股份有限公司","legalRep":"葛仁余","status":"在营（开业）","coopRaw":"9 详情","coopNum":9,"amount":"-","time":"2026-01-26","source":"招投标","industry":"城商行"},{"name":"华夏银行股份有限公司","legalRep":"杨书剑","status":"在营（开业）","coopRaw":"8 详情","coopNum":8,"amount":"-","time":"2026-01-26","source":"招投标","industry":"股份制银行"},{"name":"中化资本数字科技有限公司","legalRep":"张亚蔚","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2026-01-12","source":"招投标","industry":"央企"},{"name":"中国出口信用保险公司","legalRep":"王浩","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"320","time":"2026-01-04","source":"招投标","industry":"保险"},{"name":"重庆农村商业银行股份有限公司","legalRep":"刘小军","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"14.5","time":"2025-12-29","source":"招投标","industry":"农商行/农信社"},{"name":"中国长城资产管理股份有限公司","legalRep":"李均锋","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"30.5","time":"2025-12-29","source":"招投标","industry":"资管/AMC"},{"name":"北京银行股份有限公司","legalRep":"关文杰","status":"在营（开业）","coopRaw":"19 详情","coopNum":19,"amount":"22.8","time":"2025-12-19","source":"招投标","industry":"股份制银行"},{"name":"浦银金融租赁股份有限公司","legalRep":"王鹏","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-12-02","source":"招投标","industry":"租赁"},{"name":"泉州银行股份有限公司","legalRep":"江文鹏","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-12-01","source":"招投标","industry":"城商行"},{"name":"中国银行股份有限公司","legalRep":"葛海蛟","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"-","time":"2025-11-25","source":"招投标","industry":"国有大行"},{"name":"中国电信股份有限公司全渠道运营中心","legalRep":"郭勇","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-11-20","source":"招投标","industry":"电信运营商"},{"name":"河北银行股份有限公司","legalRep":"梅爱斌","status":"在营（开业）","coopRaw":"9 详情","coopNum":9,"amount":"66.96","time":"2025-11-18","source":"招投标","industry":"城商行"},{"name":"天津滨海农村商业银行股份有限公司","legalRep":"白新宇","status":"在营（开业）","coopRaw":"7 详情","coopNum":7,"amount":"-","time":"2025-11-11","source":"招投标","industry":"农商行/农信社"},{"name":"冀银金融租赁股份有限公司","legalRep":"罗士斌","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-11-11","source":"招投标","industry":"租赁"},{"name":"厦门银行股份有限公司","legalRep":"洪枇杷","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-11-05","source":"招投标","industry":"城商行"},{"name":"中国进出口银行","legalRep":"陈怀宇","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"540.46","time":"2025-11-04","source":"招投标","industry":"政策性银行"},{"name":"桂林银行股份有限公司","legalRep":"张先德","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"18","time":"2025-10-30","source":"招投标","industry":"城商行"},{"name":"中原银行股份有限公司","legalRep":"郭浩","status":"在营（开业）","coopRaw":"6 详情","coopNum":6,"amount":"-","time":"2025-10-29","source":"招投标","industry":"城商行"},{"name":"中国人民保险集团股份有限公司","legalRep":"丁向群","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"82.5","time":"2025-10-17","source":"招投标","industry":"保险"},{"name":"上海农村商业银行股份有限公司","legalRep":"徐力","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-10-16","source":"招投标","industry":"农商行/农信社"},{"name":"中国建设银行股份有限公司","legalRep":"张金良","status":"在营（开业）","coopRaw":"5 详情","coopNum":5,"amount":"1,533","time":"2025-10-14","source":"招投标","industry":"国有大行"},{"name":"中国人民银行征信中心","legalRep":"陈建华","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"80","time":"2025-10-13","source":"招投标","industry":"城商行"},{"name":"交通银行股份有限公司珠海分行","legalRep":"王小钏","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-09-26","source":"招投标","industry":"国有大行"},{"name":"云南省农村信用社科技结算中心","legalRep":"张松","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"89.8","time":"2025-09-24","source":"招投标","industry":"农商行/农信社"},{"name":"四川华西集采电子商务有限公司","legalRep":"丁云波","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-09-15","source":"招投标","industry":"招标中介"},{"name":"上海核工程研究设计院股份有限公司","legalRep":"丁维民","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-09-12","source":"招投标","industry":"央企"},{"name":"天翼电信终端有限公司","legalRep":"祝满昌","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-09-10","source":"招投标","industry":"电信运营商"},{"name":"招商银行股份有限公司","legalRep":"缪建民","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2025-08-11","source":"招投标","industry":"股份制银行"},{"name":"中电数据产业集团有限公司","legalRep":"陆志鹏","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-07-28","source":"招投标","industry":"科技/数据公司"},{"name":"成都银行股份有限公司","legalRep":"黄建军","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2025-07-23","source":"招投标","industry":"城商行"},{"name":"广州农村商业银行股份有限公司","legalRep":"蔡建","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-07-22","source":"招投标","industry":"农商行/农信社"},{"name":"上海银行股份有限公司","legalRep":"顾建忠","status":"在营（开业）","coopRaw":"8 详情","coopNum":8,"amount":"-","time":"2025-07-16","source":"招投标","industry":"城商行"},{"name":"天津银行股份有限公司","legalRep":"于建忠","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"47","time":"2025-07-08","source":"招投标","industry":"城商行"},{"name":"中国电信股份有限公司上海分公司","legalRep":"龚勃","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-07-03","source":"招投标","industry":"电信运营商"},{"name":"湖南银行股份有限公司","legalRep":"黄卫忠","status":"在营（开业）","coopRaw":"6 详情","coopNum":6,"amount":"-","time":"2025-05-22","source":"招投标","industry":"城商行"},{"name":"新疆银行股份有限公司","legalRep":"秦全晋","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-04-14","source":"招投标","industry":"城商行"},{"name":"中国国际航空股份有限公司","legalRep":"刘铁祥","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-01-13","source":"招投标","industry":"央企"},{"name":"中邮邮惠万家银行有限责任公司","legalRep":"刘宏海","status":"注销","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-01-03","source":"招投标","industry":"城商行"},{"name":"中电福富信息科技有限公司","legalRep":"汤春辉","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-12-26","source":"招投标","industry":"科技/数据公司"},{"name":"中国电信股份有限公司","legalRep":"柯瑞文","status":"在营（开业）","coopRaw":"5 详情","coopNum":5,"amount":"377.31","time":"2024-12-20","source":"招投标","industry":"电信运营商"},{"name":"广发银行股份有限公司","legalRep":"林朝晖","status":"在营（开业）","coopRaw":"5 详情","coopNum":5,"amount":"-","time":"2024-12-12","source":"招投标","industry":"股份制银行"},{"name":"国信证券股份有限公司","legalRep":"张纳沙","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"13.5","time":"2024-11-21","source":"招投标","industry":"证券/期货/基金"},{"name":"长沙银行股份有限公司","legalRep":"张曼","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"300","time":"2024-11-08","source":"招投标","industry":"城商行"},{"name":"中国电信股份有限公司山东分公司","legalRep":"李延平","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-10-29","source":"招投标","industry":"电信运营商"},{"name":"中电信数智科技有限公司宁夏分公司","legalRep":"吴鹏","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-10-22","source":"招投标","industry":"科技/数据公司"},{"name":"广州越秀企业集团股份有限公司","legalRep":"陈强","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2024-09-23","source":"招投标","industry":"地方国企/金控"},{"name":"中移在线服务有限公司","legalRep":"赵峰","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"-","time":"2024-08-19","source":"招投标","industry":"电信运营商"},{"name":"深圳市标准技术研究院(深圳市物品编码所)","legalRep":"周鹏","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"18","time":"2024-07-02","source":"招投标","industry":"政府/事业单位"},{"name":"江苏张家港农村商业银行股份有限公司","legalRep":"孙伟","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2024-06-24","source":"招投标","industry":"农商行/农信社"},{"name":"中国电信股份有限公司重庆分公司","legalRep":"李秀林","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2024-06-12","source":"招投标","industry":"电信运营商"},{"name":"昆仑银行股份有限公司","legalRep":"何放","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-04-22","source":"招投标","industry":"城商行"},{"name":"齐商银行股份有限公司","legalRep":"李大鹏","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"7.8","time":"2024-04-01","source":"招投标","industry":"城商行"},{"name":"中电信数智科技有限公司","legalRep":"陆良军","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-03-13","source":"招投标","industry":"科技/数据公司"},{"name":"安徽省农村信用社联合社","legalRep":"叶红云","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-01-16","source":"招投标","industry":"农商行/农信社"},{"name":"交通银行","legalRep":"王明权","status":"吊销，未注销","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2024-01-09","source":"招投标","industry":"国有大行"},{"name":"中国农业发展银行松原市分行营业部","legalRep":"王丽娟","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2024-01-04","source":"招投标","industry":"政策性银行"},{"name":"浙商银行股份有限公司杭州分行","legalRep":"景峰","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"125","time":"2023-12-25","source":"招投标","industry":"股份制银行"},{"name":"上海理想信息产业(集团)有限公司","legalRep":"李娜","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"46.4","time":"2023-12-22","source":"招投标","industry":"科技/数据公司"},{"name":"中国通信建设集团有限公司","legalRep":"杨宁徽","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2023-12-13","source":"招投标","industry":"央企"},{"name":"上海浦东发展银行股份有限公司天津浦吉支行","legalRep":"王鹏","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2023-10-24","source":"招投标","industry":"城商行"},{"name":"江苏农村商业联合银行股份有限公司","legalRep":"胡建斌","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2023-08-31","source":"招投标","industry":"城商行"},{"name":"自然资源部信息中心","legalRep":"丁明柱","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"4.5","time":"2023-07-24","source":"招投标","industry":"科技/数据公司"},{"name":"青岛金企通信息服务有限公司","legalRep":"赵传启","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"35.33","time":"2023-07-07","source":"招投标","industry":"科技/数据公司"},{"name":"国家开发银行","legalRep":"赵欢","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"80","time":"2023-05-06","source":"招投标","industry":"政策性银行"},{"name":"上海浦东发展银行股份有限公司信用卡中心","legalRep":"王志辉","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"70","time":"2023-01-16","source":"招投标","industry":"城商行"},{"name":"中证指数有限公司","legalRep":"张雪峰","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"165","time":"2022-12-23","source":"招投标","industry":"证券/期货/基金"},{"name":"中移(杭州)信息技术有限公司","legalRep":"王顶","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2022-08-10","source":"招投标","industry":"科技/数据公司"},{"name":"陕西金融控股集团有限公司","legalRep":"王作全","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"13","time":"2022-07-22","source":"招投标","industry":"地方国企/金控"},{"name":"中银金融科技有限公司","legalRep":"曹汉平","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2022-07-20","source":"招投标","industry":"科技/数据公司"},{"name":"秦皇岛银行股份有限公司","legalRep":"张文权","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2022-06-09","source":"招投标","industry":"城商行"},{"name":"重庆兴农智能科技有限公司","legalRep":"杨先赟","status":"注销","coopRaw":"1","coopNum":1,"amount":"-","time":"2022-05-18","source":"招投标","industry":"科技/数据公司"},{"name":"苏州银行股份有限公司","legalRep":"崔庆军","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"4","time":"2022-04-28","source":"招投标","industry":"城商行"},{"name":"青岛国信金融控股有限公司","legalRep":"傅艳","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"26.6","time":"2022-02-17","source":"招投标","industry":"地方国企/金控"},{"name":"上海票据交易所股份有限公司","legalRep":"张翠微","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2021-10-19","source":"招投标","industry":"证券/期货/基金"},{"name":"国家能源集团物资有限公司电子商务中心","legalRep":"苏成金","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2021-08-17","source":"招投标","industry":"央企"},{"name":"中国电信股份有限公司成都分公司","legalRep":"程洪","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2021-08-02","source":"招投标","industry":"电信运营商"},{"name":"辽宁省农村信用社联合社","legalRep":"李世江","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"80","time":"2021-04-13","source":"招投标","industry":"农商行/农信社"},{"name":"中国电信集团有限公司西藏分公司","legalRep":"张世敏","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"34.77","time":"2021-02-26","source":"招投标","industry":"电信运营商"},{"name":"江西银行股份有限公司","legalRep":"曾晖","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"96","time":"2020-11-25","source":"招投标","industry":"城商行"},{"name":"中国电信股份有限公司深圳分公司","legalRep":"胡志良","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2020-11-09","source":"招投标","industry":"电信运营商"},{"name":"中国电信股份有限公司湖北分公司","legalRep":"陈志强","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"59.36","time":"2020-09-02","source":"招投标","industry":"电信运营商"},{"name":"甘肃银行股份有限公司","legalRep":"刘青","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2020-09-02","source":"招投标","industry":"城商行"},{"name":"华夏银行股份有限公司信用卡中心","legalRep":"肖钢","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2020-06-10","source":"招投标","industry":"股份制银行"},{"name":"中国电信股份有限公司广东分公司","legalRep":"张涛","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"41.1","time":"2020-04-03","source":"招投标","industry":"电信运营商"},{"name":"中国电信股份有限公司宁夏分公司","legalRep":"拜英奇","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2019-12-21","source":"招投标","industry":"电信运营商"},{"name":"中信银行股份有限公司","legalRep":"方合英","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2019-10-23","source":"招投标","industry":"股份制银行"},{"name":"中国电信股份有限公司甘肃分公司","legalRep":"杨岭才","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"48.5","time":"2019-06-27","source":"招投标","industry":"电信运营商"},{"name":"烟台银行股份有限公司","legalRep":"曾勇","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"50","time":"2019-01-23","source":"招投标","industry":"城商行"},{"name":"中国工商银行股份有限公司","legalRep":"廖林","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"1,835.85","time":"2019-01-01","source":"公开披露","industry":"国有大行"},{"name":"兴业银行股份有限公司","legalRep":"吕家进","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"495.28","time":"2019-01-01","source":"公开披露","industry":"股份制银行"},{"name":"阿里巴巴(中国)有限公司","legalRep":"蒋芳","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"732.52","time":"2019-01-01","source":"公开披露","industry":"互联网"},{"name":"元素征信有限责任公司","legalRep":"赵庆","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"1,118.1","time":"2019-01-01","source":"公开披露","industry":"征信同业"},{"name":"中国电信股份有限公司四川分公司","legalRep":"马杉","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2018-10-25","source":"招投标","industry":"电信运营商"},{"name":"鹏元征信有限公司","legalRep":"浦江","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"445.67","time":"2018-01-01","source":"公开披露","industry":"征信同业"},{"name":"江苏省招标中心有限公司","legalRep":"宋航","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2017-12-22","source":"招投标","industry":"地方国企/金控"},{"name":"中国农业银行股份有限公司","legalRep":"谷澍","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2017-12-22","source":"招投标","industry":"国有大行"},{"name":"北京华志信科技股份有限公司","legalRep":"何胜军","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"180","time":"2017-01-01","source":"公开披露","industry":"科技/数据公司"},{"name":"国家知识产权局商标局","legalRep":"李昶","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"148","time":"2025-12-25","source":"招投标","industry":"政府/事业单位"},{"name":"恒丰银行股份有限公司","legalRep":"辛树人","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"-","time":"2025-11-26","source":"招投标","industry":"股份制银行"},{"name":"浙江省交通投资集团有限公司","legalRep":"高浩孟","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"20","time":"2025-10-17","source":"招投标","industry":"地方国企/金控"},{"name":"河南汇融数字科技有限公司","legalRep":"李文强","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-06-27","source":"招投标","industry":"科技/数据公司"},{"name":"中信消费金融有限公司","legalRep":"李如东","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2025-06-27","source":"招投标","industry":"消费金融"},{"name":"中国司法大数据研究院有限公司","legalRep":"梁新","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2025-06-23","source":"招投标","industry":"科技/数据公司"},{"name":"中国铁塔股份有限公司","legalRep":"张志勇","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-06-16","source":"招投标","industry":"电信运营商"},{"name":"中国移动通信集团云南有限公司","legalRep":"李学成","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-05-28","source":"招投标","industry":"电信运营商"},{"name":"中国光大银行股份有限公司","legalRep":"吴利军","status":"在营（开业）","coopRaw":"5 详情","coopNum":5,"amount":"-","time":"2025-05-27","source":"招投标","industry":"股份制银行"},{"name":"中国人寿财产保险股份有限公司","legalRep":"黄秀美","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2025-05-14","source":"招投标","industry":"保险"},{"name":"新疆天山农村商业银行股份有限公司","legalRep":"李强","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"38.33","time":"2025-05-13","source":"招投标","industry":"农商行/农信社"},{"name":"华润深国投信托有限公司","legalRep":"胡昊","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-05-12","source":"招投标","industry":"信托"},{"name":"上证所信息网络有限公司","legalRep":"赵洋明","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"475","time":"2025-04-16","source":"招投标","industry":"科技/数据公司"},{"name":"浙商银行股份有限公司","legalRep":"陆建强","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"70","time":"2025-03-28","source":"招投标","industry":"股份制银行"},{"name":"中国光大银行股份有限公司杭州分行","legalRep":"张荣军","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"-","time":"2025-03-10","source":"招投标","industry":"股份制银行"},{"name":"广州银行股份有限公司","legalRep":"李大龙","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"50","time":"2025-03-06","source":"招投标","industry":"城商行"},{"name":"中国银行保险信息技术管理有限公司","legalRep":"谢翀达","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"134","time":"2025-02-24","source":"招投标","industry":"城商行"},{"name":"中国期货业协会","legalRep":"杨光","status":"在营（开业）","coopRaw":"1","coopNum":1,"amount":"35.6","time":"2025-02-14","source":"招投标","industry":"证券/期货/基金"},{"name":"网联清算有限公司","legalRep":"罗延枫","status":"在营（开业）","coopRaw":"7 详情","coopNum":7,"amount":"44.4","time":"2025-01-26","source":"招投标","industry":"支付/清算"},{"name":"建信金融科技有限责任公司","legalRep":"雷鸣","status":"在营（开业）","coopRaw":"4 详情","coopNum":4,"amount":"-","time":"2025-01-24","source":"招投标","industry":"央企"},{"name":"银联商务支付股份有限公司","legalRep":"田林","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2024-07-05","source":"招投标","industry":"支付/清算"},{"name":"中国邮政储蓄银行股份有限公司","legalRep":"郑国雨","status":"在营（开业）","coopRaw":"2 详情","coopNum":2,"amount":"-","time":"2024-05-08","source":"招投标","industry":"国有大行"},{"name":"中国电信股份有限公司江苏分公司","legalRep":"彭鹏","status":"在营（开业）","coopRaw":"3 详情","coopNum":3,"amount":"-","time":"2022-05-07","source":"招投标","industry":"电信运营商"}],"oppAsWinnerBids":[{"title":"2025年苏州银行企业关联人外部数据服务采购框架成交结果公示 候选人苏州市","type":"中标结果","tenderer":"苏州银行股份有限公司","winner":"浙江有数数智科技有限公司","amount":"-","date":"2026-02-03","matched":["浙江有数数智科技有限公司"]},{"title":"【冀银金租企业外部信息查询终端采购项目（二次）】中标候选人 候选人石家庄市/长安区","type":"中标结果","tenderer":"冀银金融租赁股份有限公司","winner":"上海大智慧财汇数据科技有限公司","amount":"-","date":"2025-11-11","matched":["上海大智慧财汇数据科技有限公司"]},{"title":"中原银行股份有限公司企业工商数据服务采购入围项目-入围结果公告 候选人郑州市/中原区","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"上海安硕企业征信服务有限公司","amount":"-","date":"2025-10-29","matched":["上海安硕企业征信服务有限公司"]},{"title":"河南汇融数字科技有限公司企业大数据综合服务平台项目谈判采购评审公示 候选人郑州市/金水区","type":"中标结果","tenderer":"河南汇融数字科技有限公司","winner":"上海生腾数据科技有限公司","amount":"-","date":"2025-06-27","matched":["上海生腾数据科技有限公司"]},{"title":"产业分析报告服务项目结果公告 候选人北京市","type":"中标结果","tenderer":"中国人寿财产保险股份有限公司","winner":"上海生腾数据科技有限公司 浙江有数数智科技有限公司 北京视野智慧数字科技有限公司","amount":"20,000元","date":"2025-05-14","matched":["浙江有数数智科技有限公司","上海生腾数据科技有限公司","北京视野智慧数字科技有限公司"]},{"title":"新疆天山农村商业银行股份有限公司企业信息查询集中采购项目中标结果公示 候选人乌鲁木齐市/天山区","type":"中标结果","tenderer":"新疆天山农村商业银行股份有限公司","winner":"企查查科技股份有限公司","amount":"404,082元","date":"2025-05-13","matched":["企查查科技股份有限公司"]},{"title":"河南汇融数字科技有限公司企业工商信息数据服务项目谈判采购评审公示 候选人郑州市/金水区","type":"中标结果","tenderer":"河南汇融数字科技有限公司","winner":"北京金堤征信服务有限公司","amount":"-","date":"2025-02-07","matched":["北京金堤征信服务有限公司"]},{"title":"中国电信2024年大模型数据集建设工程（第一批标包2、3、4、5、6第二次招标）中标候选人公示 候选人","type":"中标结果","tenderer":"中国电信","winner":"上海库帕思科技有限公司 天翼征信有限公司","amount":"5,480,730元","date":"2024-12-20","matched":["上海库帕思科技有限公司","天翼征信有限公司"]},{"title":"【银联商务2024-2025年度企业及互联网信息核查服务定点采购项目】成交候选人 候选人","type":"中标结果","tenderer":"银联商务股份有限公司","winner":"浙江有数数智科技有限公司","amount":"-","date":"2024-07-05","matched":["浙江有数数智科技有限公司"]},{"title":"中原银行企业工商数据服务采购入围项目-结果公告 候选人郑州市/中原区","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"上海安硕企业征信服务有限公司","amount":"-","date":"2023-06-07","matched":["上海安硕企业征信服务有限公司"]},{"title":"晋商银行对公客户视图及营销管理系统外部数据项目结果公示 候选人","type":"中标结果","tenderer":"晋商银行","winner":"浙江有数数智科技有限公司","amount":"455,000元","date":"2021-12-20","matched":["浙江有数数智科技有限公司"]},{"title":"浦银租赁集团家谱外部数据源采购项目采购成交结果公告 候选人","type":"中标结果","tenderer":"浦银金融租赁股份有限公司","winner":"上海恒生聚源数据服务有限公司","amount":"95,000元","date":"2021-10-26","matched":["上海恒生聚源数据服务有限公司"]}],"oppAsTendererBids":[{"title":"天翼征信有限公司2025年-2027年企业工商信息查询接口采购项目成交候选人公示 候选人上海市","type":"候选人公示","tenderer":"天翼征信有限公司","winner":"-","amount":"-","date":"2025-11-07"},{"title":"天翼征信有限公司2024年空壳企业查询服务项目比选-中选候选人公示 候选人上海市","type":"候选人公示","tenderer":"天翼征信有限公司","winner":"-","amount":"-","date":"2024-01-30"},{"title":"数据归集入库项目(第二次)中标候选人公示 候选人","type":"候选人公示","tenderer":"上海理想信息产业(集团)有限公司","winner":"-","amount":"-","date":"2024-01-15"},{"title":"数据归集入库项目（第二次）中选结果公示 中标人上海市","type":"中标结果","tenderer":"上海理想信息产业(集团)有限公司","winner":"北京中数智汇科技股份有限公司","amount":"463,990元","date":"2023-12-22"}],"allBids":[{"title":"蒙商银行2026年企业查询类数据服务项目成交结果公示 中标人包头市/九原区","type":"中标结果","tenderer":"蒙商银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"203,000元","date":"2026-05-09"},{"title":"广西北部湾银行工商信息服务入围项目（20260303）采购结果公示 中标人南宁市/良庆区","type":"中标结果","tenderer":"广西北部湾银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2026-05-08"},{"title":"安徽省农村信用社联合社企业工商数据服务中标结果公告 中标人合肥市/包河区","type":"中标结果","tenderer":"安徽省农村信用社联合社","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-04-21"},{"title":"安徽省农村信用社联合社企业工商数据服务中标候选人公示 候选人合肥市/蜀山区","type":"候选人公示","tenderer":"安徽省农村信用社联合社","winner":"-","amount":"-","date":"2026-04-17"},{"title":"北京市分行SaaS形式企业信息查询服务采购项目结果公告 中标人北京市","type":"中标结果","tenderer":"中国银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-04-14"},{"title":"API数据服务管理平台建设项目候选人公示 候选人北京市","type":"候选人公示","tenderer":"-","winner":"-","amount":"-","date":"2026-04-13"},{"title":"中国银行股份有限公司北京市分行SaaS形式企业信息查询服务采购项目（第二次）采购结果公告 中标人北京市","type":"中标结果","tenderer":"中国银行股份有限公司北京市分行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-04-10"},{"title":"中国移动通信集团湖北有限公司2026年企业数据服务采购项目_中选候选人公示 候选人武汉市/江汉区","type":"候选人公示","tenderer":"中国移动通信集团湖北有限公司","winner":"-","amount":"-","date":"2026-04-10"},{"title":"龙江银行小企业法人贷款线上化风控模型咨询及数据采购项目-中标候选人公示 候选人哈尔滨市/道里区","type":"候选人公示","tenderer":"龙江银行股份有限公司","winner":"-","amount":"-","date":"2026-04-09"},{"title":"[建信金科]事项一：2024年外部数据采购项目-工商数据（2024年9月1日-2025年8月31日）采购结果变更信息公开 中标人上海市","type":"结果变更","tenderer":"建信金融科技有限责任公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-03-30"},{"title":"天翼支付科技有限公司2026年企业多维图谱关联关系数据服务项目（重新询比）询比结果公示 中标人北京市","type":"中标结果","tenderer":"天翼支付科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-03-25"},{"title":"天翼支付科技有限公司2026年企业组织关系网定制化数据采购项目询比结果公示 中标人北京市","type":"中标结果","tenderer":"天翼支付科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-03-24"},{"title":"天翼支付科技有限公司2026年企业多维图谱关联关系数据服务项目（重新询比）成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼支付科技有限公司","winner":"-","amount":"-","date":"2026-03-19"},{"title":"天翼支付科技有限公司2026年企业组织关系网定制化数据采购项目成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼支付科技有限公司","winner":"-","amount":"-","date":"2026-03-18"},{"title":"中国光大银行金融资讯类外部数据服务采购项目（二次）中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2026-03-17"},{"title":"2026年青海联通商企写字楼宇与厂园区数据服务采购项目采购中选候选人公示 候选人西宁市/城西区","type":"候选人公示","tenderer":"中国联合网络通信有限公司青海省分公司","winner":"-","amount":"-","date":"2026-03-13"},{"title":"2025年中国电信天翼征信有限公司企业征信数据引入管控能力建设研发工程中标结果公示 中标人北京市","type":"中标结果","tenderer":"天翼支付科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-03-11"},{"title":"江苏银行股份有限公司2026-2027年工商数据采购项目数据信息服务合同公告 中标人南京市","type":"合同公示","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-03-06"},{"title":"企业出海信息数据库建设项目中标公示 中标人青岛市/胶州市","type":"中标结果","tenderer":"青岛中投盈创投资管理有限公司","winner":"北京中数智汇科技股份有限公司","amount":"3,940,000元","date":"2026-03-02"},{"title":"2025年中国电信天翼征信有限公司企业征信数据引入管控能力建设研发工程中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼支付科技有限公司","winner":"-","amount":"-","date":"2026-02-28"},{"title":"2025年中国电信天翼征信有限公司企业征信数据引入管控能力建设研发工程中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国电信天翼征信有限公司","winner":"-","amount":"-","date":"2026-02-28"},{"title":"成都农商银行2026年（一阶段）外部数据服务供应商采购项目-企业库数据服务子项结果公告 中标人成都市/武侯区","type":"中标结果","tenderer":"成都农商银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-02-12"},{"title":"浦银金租企业受益所有人数据服务项目采购成交结果公告 中标人上海市","type":"中标结果","tenderer":"浦银金融租赁股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-02-12"},{"title":"人保集团2026年企业数据服务项目中选结果公告 中标人北京市","type":"中标结果","tenderer":"中国人民保险集团股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-02-11"},{"title":"2025年苏州银行企业关联人外部数据服务采购框架成交结果公示 候选人苏州市","type":"中标结果","tenderer":"苏州银行股份有限公司","winner":"浙江有数数智科技有限公司","amount":"-","date":"2026-02-03"},{"title":"工商数据查询服务中标结果 中标人重庆市","type":"中标结果","tenderer":"重庆市小微企业融资担保有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-01-30"},{"title":"交通银行电子营业执照技术服务项目中标结果公示 中标人上海市","type":"中标结果","tenderer":"交通银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"224,077.48元","date":"2026-01-27"},{"title":"华夏银行2025-2026年科技型企业非触客风险画像模型外部数据引入项目采购结果公告 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-01-26"},{"title":"江苏银行股份有限公司2025年受益所有人识别辅助证明材料数据信息服务合同公告 中标人南京市","type":"合同公示","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-01-26"},{"title":"华夏银行2025-2026年科技型企业非触客风险画像模型外部数据引入项目采购结果公示 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-01-20"},{"title":"河北银行集群、园区等外部数据服务项目（二次）中标候选人公示 候选人石家庄市/长安区","type":"候选人公示","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2026-01-20"},{"title":"【询比采购】2025年工商类数据服务采购/0747-2560SCCZK246采购结果公示 中标人北京市","type":"中标结果","tenderer":"中化资本数字科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2026-01-12"},{"title":"反欺诈和反洗钱专项产品和服务中标公告 中标人北京市","type":"中标结果","tenderer":"中国出口信用保险公司","winner":"北京中数智汇科技股份有限公司","amount":"3,200,000元","date":"2026-01-04"},{"title":"2025-ZH-0114中信银行股份有限公司国内基础工商数据服务采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中信银行股份有限公司","winner":"-","amount":"-","date":"2025-12-31"},{"title":"中国长城资产管理股份有限公司采购新一期企业工商类外部数据项目中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国长城资产管理股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"305,000元","date":"2025-12-29"},{"title":"2025年企业数据服务采购项目采购结果公示信息表 中标人重庆市","type":"中标结果","tenderer":"重庆农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"145,000元","date":"2025-12-29"},{"title":"国家知识产权局商标局2025年度市场主体核查服务合同书 中标人北京市","type":"合同公示","tenderer":"国家知识产权局商标局","winner":"北京中数智汇科技股份有限公司","amount":"1,480,000元","date":"2025-12-25"},{"title":"中国长城资产管理股份有限公司采购新一期企业工商类外部数据项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国长城资产管理股份有限公司","winner":"-","amount":"-","date":"2025-12-23"},{"title":"中国农业银行陕西分行科创企业数据及创新力评价分析报告服务项目中标候选人公示 候选人西安市","type":"候选人公示","tenderer":"中国农业银行股份有限公司陕西省分行","winner":"-","amount":"-","date":"2025-12-23"},{"title":"中数智汇工商数据采购项目 中标人北京市","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-12-22"},{"title":"北京银行2025年客企查外部企业数据采购项目成交结果公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"228,000元","date":"2025-12-19"},{"title":"国家知识产权局商标局2025年度市场主体信息核查服务项目成交公告 中标人北京市","type":"中标结果","tenderer":"国家知识产权局商标局","winner":"北京中数智汇科技股份有限公司","amount":"1,480,000元","date":"2025-12-16"},{"title":"天翼支付科技有限公司2025年-2026年全量企业招投标数据服务项目成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼支付科技有限公司","winner":"-","amount":"-","date":"2025-12-12"},{"title":"【陕西】中国电信陕西公司2025年楼园沙盘精准营销数据采购项目成交候选人公示 候选人","type":"候选人公示","tenderer":"中国电信陕西公司","winner":"-","amount":"-","date":"2025-12-11"},{"title":"江苏银行股份有限公司企业任职画像数据采购项目-结果公示 中标人南京市","type":"中标结果","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-12-09"},{"title":"科技型企业数据库项目 中标人北京市","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-12-05"},{"title":"浦银金租企业受益所有人数据服务项目单一来源采购信息公告 中标人上海市","type":"中标结果","tenderer":"浦银金融租赁股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-12-02"},{"title":"泉州银行关于移动互联网应用程序风险评估项目等成交供应商的公告 中标人泉州市","type":"中标结果","tenderer":"泉州银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 37 家","amount":"-","date":"2025-12-01"},{"title":"2025-2026年数据核验要素采购项目-采购包1、采购包3、采购包5中选候选人公示 候选人北京市","type":"候选人公示","tenderer":"联通支付有限公司","winner":"-","amount":"-","date":"2025-11-28"},{"title":"恒丰银行2026-2027年风险管理部ESG外部数据采购项目结果公示 中标人济南市/历下区","type":"中标结果","tenderer":"恒丰银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-26"},{"title":"电子营业执照采购项目结果公告 中标人北京市","type":"中标结果","tenderer":"中国银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-25"},{"title":"恒丰银行2025年-2026年董办关联方查询外部数据采购项目单一来源采购公示 中标人济南市/历下区","type":"中标结果","tenderer":"恒丰银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-21"},{"title":"【总部】2026年全渠中心企业身份核验项目公开询比转直接采购公示 中标人北京市","type":"中标结果","tenderer":"中国电信股份有限公司全渠道运营中心","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-20"},{"title":"河北银行外部工商数据服务项目中标结果公示 中标人石家庄市/长安区","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"669,566元","date":"2025-11-18"},{"title":"河北银行外部工商数据服务项目中标候选人公示 候选人石家庄市/长安区","type":"候选人公示","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2025-11-13"},{"title":"恒丰银行2026年-2027年风险管理部ESG外部数据采购项目结果公告 中标人济南市/历下区","type":"中标结果","tenderer":"恒丰银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-13"},{"title":"2025-2026年生态场景外部数据引入项目采购结果公示 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"-","date":"2025-11-12"},{"title":"天津滨海农村商业银行股份有限公司工商数据采购项目成交结果公示 中标人天津市","type":"中标结果","tenderer":"天津滨海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-11"},{"title":"【冀银金租企业外部信息查询终端采购项目（二次）】中标候选人 候选人石家庄市/长安区","type":"中标结果","tenderer":"冀银金融租赁股份有限公司","winner":"上海大智慧财汇数据科技有限公司","amount":"-","date":"2025-11-11"},{"title":"【冀银金租企业外部信息查询终端采购项目（二次）】中标候选人公示 候选人石家庄市/长安区","type":"候选人公示","tenderer":"冀银金融租赁股份有限公司","winner":"-","amount":"-","date":"2025-11-11"},{"title":"天翼征信有限公司2025年-2027年企业工商信息查询接口采购项目成交候选人公示 候选人上海市","type":"候选人公示","tenderer":"天翼征信有限公司","winner":"-","amount":"-","date":"2025-11-07"},{"title":"厦门银行“融e开数据服务”项目中标（成交）结果公示 中标人厦门市","type":"中标结果","tenderer":"厦门银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-11-05"},{"title":"中国进出口银行2025年外部数据采购项目（第二次）中标公告 中标人北京市","type":"中标结果","tenderer":"中国进出口银行","winner":"北京中数智汇科技股份有限公司","amount":"5,404,600元","date":"2025-11-04"},{"title":"桂林银行2025—2026年采购大数据信息服务项目（GYJC2022025110）采购结果公告 中标人桂林市/临桂区","type":"中标结果","tenderer":"桂林银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"180,000元","date":"2025-10-30"},{"title":"中原银行股份有限公司企业工商数据服务采购入围项目-入围结果公告 候选人郑州市/中原区","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"上海安硕企业征信服务有限公司","amount":"-","date":"2025-10-29"},{"title":"天津滨海农村商业银行股份有限公司工商数据采购项目采用单一来源采购方式的公示 中标人天津市","type":"中标结果","tenderer":"天津滨海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-10-27"},{"title":"北京银行2025年-2028年工商大数据服务采购项目成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,850,000元","date":"2025-10-22"},{"title":"中国进出口银行2025年外部数据采购项目（第二次）中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国进出口银行","winner":"-","amount":"-","date":"2025-10-22"},{"title":"中原银行股份有限公司企业工商数据服务采购入围项目-中标（入围）候选人公示 候选人郑州市/中原区","type":"候选人公示","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2025-10-20"},{"title":"浙江省交通投资集团有限公司招标采购管理中心金融数据服务（浙商金控）公开招标项目中标结果公告 中标人","type":"中标结果","tenderer":"浙江省交通投资集团有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"200,000元","date":"2025-10-17"},{"title":"人保财险2025年企业数据服务采购项目标包2：企业风险信息及定制化数据服务中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国人民保险集团股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"825,000元","date":"2025-10-17"},{"title":"空壳公司识别外部数据采购项目采购结果公告 中标人上海市","type":"中标结果","tenderer":"上海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-10-16"},{"title":"中国建设银行股份有限公司工商数据采购项目中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国建设银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"15,330,000元","date":"2025-10-14"},{"title":"中原银行股份有限公司企业风险监控数据服务采购项目-中标结果公告 中标人郑州市/中原区","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"200,000元","date":"2025-10-13"},{"title":"中国人民银行征信中心2025年度替代数据信息采集技术支持服务采购项目合同公告 中标人北京市","type":"合同公示","tenderer":"中国人民银行征信中心","winner":"北京中数智汇科技股份有限公司","amount":"800,000元","date":"2025-10-13"},{"title":"人保财险2025年企业数据服务采购项目标包2：企业风险信息及定制化数据服务中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国人民保险集团股份有限公司","winner":"-","amount":"-","date":"2025-10-10"},{"title":"人保财险2025年企业数据服务采购项目标包1：反洗钱客户尽职调查身份识别服务中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国人民保险集团股份有限公司","winner":"-","amount":"-","date":"2025-10-10"},{"title":"人保财险2025年企业数据服务采购项目标包2：企业风险信息及定制化数据服务中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国人民保险集团股份有限公司","winner":"-","amount":"-","date":"2025-10-10"},{"title":"人保财险2025年企业数据服务采购项目标包1：反洗钱客户尽职调查身份识别服务中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国人民保险集团股份有限公司","winner":"-","amount":"-","date":"2025-10-10"},{"title":"中国建设银行股份有限公司工商数据采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国建设银行股份有限公司","winner":"-","amount":"-","date":"2025-10-09"},{"title":"中原银行股份有限公司企业风险监控数据服务采购项目-中标候选人公示 候选人郑州市/中原区","type":"候选人公示","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2025-09-29"},{"title":"交通银行总行集中采购项目采购结果 中标人珠海市/香洲区","type":"中标结果","tenderer":"交通银行股份有限公司珠海分行","winner":"北京中数智汇科技股份有限公司 等 22 家","amount":"-","date":"2025-09-26"},{"title":"中国人民银行征信中心2025年度替代数据信息采集技术支持服务采购项目中标公告 中标人上海市","type":"中标结果","tenderer":"中国人民银行征信中心","winner":"北京中数智汇科技股份有限公司","amount":"800,000元","date":"2025-09-25"},{"title":"云南农信同业合作系统建设（整体业务系统重构）配套第三方应用软件（外部数据-行业数据）采购项目（包4：电子营业执照）成交结果公告 中标人昆明市","type":"中标结果","tenderer":"云南省农村信用社科技结算中心","winner":"北京中数智汇科技股份有限公司","amount":"898,000元","date":"2025-09-24"},{"title":"【四川】中国电信成都分公司2025年基于产业生态构造的立园满园提质赋能产数产品数据开发研发项目成交候选人公示 候选人成都市","type":"候选人公示","tenderer":"中国电信股份有限公司成都分公司","winner":"-","amount":"-","date":"2025-09-24"},{"title":"云南农信同业合作系统建设（整体业务系统重构）配套第三方应用软件（外部数据-行业数据）采购项目（包4：电子营业执照）单一来源采购成交结果公示 中标人昆明市","type":"中标结果","tenderer":"云南省农村信用社科技结算中心","winner":"北京中数智汇科技股份有限公司","amount":"898,000元","date":"2025-09-17"},{"title":"【华西集采】中国华西善建司库平台建设项目第三方企业工商信息数据采购项目公开比选中标候选人公示 候选人","type":"候选人公示","tenderer":"中国华西善建司","winner":"-","amount":"-","date":"2025-09-15"},{"title":"【华西集采】中国华西善建司库平台建设项目第三方企业工商信息数据采购项目公开比选 中标人","type":"中标结果","tenderer":"四川华西集采电子商务有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-09-15"},{"title":"企业信息查询服务采购项目结果公告 中标人上海市","type":"中标结果","tenderer":"上海核工程研究设计院股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-09-12"},{"title":"IP归属地数据服务项目询比结果公示 中标人北京市","type":"中标结果","tenderer":"天翼电信终端有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-09-10"},{"title":"北京银行2025-2028年电子营业执照采购项目成交结果公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"890,000元","date":"2025-09-09"},{"title":"北京银行2025-2028年电子营业执照采购项目成交结果公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"890,000元","date":"2025-09-09"},{"title":"中国信达资产管理股份有限公司2025年外部数据采购及组件支持服务项目-第2包中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国信达资产管理股份有限公司","winner":"-","amount":"-","date":"2025-08-29"},{"title":"2025年ESG数据信息服务合同公告 中标人","type":"合同公示","tenderer":"江苏银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-08-29"},{"title":"【终端总部】IP归属地数据服务项目成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼电信终端有限公司","winner":"-","amount":"-","date":"2025-08-28"},{"title":"上海浦东发展银行总行企业综合信息服务采购项目采购成交结果公告 中标人上海市","type":"中标结果","tenderer":"上海浦东发展银行总行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-08-25"},{"title":"招商银行采购结果公告 中标人深圳市/福田区","type":"中标结果","tenderer":"招商银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-08-11"},{"title":"2025年珠海联通商企市场楼宇客户及客群商机数据服务采购中选候选人公示 候选人珠海市","type":"候选人公示","tenderer":"中国联合网络通信有限公司珠海市分公司","winner":"-","amount":"-","date":"2025-08-11"},{"title":"中国信达资产管理股份有限公司2025年外部数据采购及组件支持服务项目-第1包、第4包、第5包、第7包、第8包中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国信达资产管理股份有限公司","winner":"-","amount":"-","date":"2025-08-08"},{"title":"安徽省农村信用社联合社2025年外部金融证券数据定制服务（二次） 候选人合肥市","type":"候选人公示","tenderer":"安徽省农村信用社联合社","winner":"-","amount":"-","date":"2025-08-08"},{"title":"2025-2026年工商信息外部数据引入项目采购结果公示 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2025-07-29"},{"title":"中电数据产业集团有限公司企业照面信息数据采购项目候选成交供应商公示 候选人北京市","type":"中标结果","tenderer":"中电数据产业集团有限公司","winner":"元素征信有限责任公司","amount":"-","date":"2025-07-28"},{"title":"河北银行信贷风险管理系统对公客户只能应用数据服务项目（三次）中标候选人公示 候选人石家庄市","type":"候选人公示","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2025-07-25"},{"title":"成都银行2025年工商数据服务年度供应商采购项目中标结果公示 中标人成都市","type":"中标结果","tenderer":"成都银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"11.6元","date":"2025-07-23"},{"title":"广州农村商业银行重点目标客群数据服务项目（第二次）中标结果公示 中标人广州市","type":"中标结果","tenderer":"广州农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-07-22"},{"title":"2025-2026年企业司法舆情等外部数据引入项目采购结果公示 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 3 家","amount":"-","date":"2025-07-18"},{"title":"常年法律顾问采购项目采购结果公告 招标人北京市","type":"中标结果","tenderer":"北京中数智汇科技股份有限公司","winner":"北京市炜衡律师事务所","amount":"-","date":"2025-07-18"},{"title":"2025年工商公开数据采购项目-2025年工商公开数据采购项目成交结果公告 中标人上海市","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-07-16"},{"title":"2025年工商公开数据采购项目采购结果公示 中标人上海市","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-07-16"},{"title":"辽宁农村商业银行股份有限公司法人客户业务外部数据采购项目（二次）中标候选人公示 候选人沈阳市/皇姑区","type":"候选人公示","tenderer":"辽宁农村商业银行股份有限公司","winner":"-","amount":"-","date":"2025-07-11"},{"title":"中国工商银行总行2024年第18次审议项目集中采购信息披露 中标人临夏回族自治州/广河县","type":"中标结果","tenderer":"自然人投资","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-07-10"},{"title":"天津银行关联交易外部数据采购及反洗钱受益所有人数据采购项目成交结果公示 中标人天津市","type":"中标结果","tenderer":"天津银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"470,000元","date":"2025-07-08"},{"title":"天津银行关联交易外部数据采购及反洗钱受益所有人数据采购项目成交结果公示 中标人天津市","type":"中标结果","tenderer":"天津银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"470,000元","date":"2025-07-08"},{"title":"025年中国电信工商数据更新及客户洞察运营支撑技术服务项目直接采购公示 中标人上海市","type":"中标结果","tenderer":"中国电信股份有限公司上海分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-07-03"},{"title":"河南汇融数字科技有限公司企业大数据综合服务平台项目谈判采购评审公示 候选人郑州市/金水区","type":"候选人公示","tenderer":"河南汇融数字科技有限公司","winner":"-","amount":"-","date":"2025-06-27"},{"title":"中信消费金融有限公司2025至2027年度外部数据服务框架协议采购入围中标结果公告 中标人北京市","type":"中标结果","tenderer":"中信消费金融有限公司","winner":"北京中数智汇科技股份有限公司 等 7 家","amount":"-","date":"2025-06-27"},{"title":"中信消费金融有限公司2025至2027年度外部数据服务框架协议采购入围中标结果公告 中标人北京市","type":"中标结果","tenderer":"中信消费金融有限公司","winner":"北京中数智汇科技股份有限公司 等 10 家","amount":"-","date":"2025-06-27"},{"title":"河南汇融数字科技有限公司企业大数据综合服务平台项目谈判采购评审公示 候选人郑州市/金水区","type":"中标结果","tenderer":"河南汇融数字科技有限公司","winner":"上海生腾数据科技有限公司","amount":"-","date":"2025-06-27"},{"title":"中信消费金融有限公司2025至2027年度外部数据服务框架协议采购入围中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中信消费金融有限公司","winner":"-","amount":"-","date":"2025-06-23"},{"title":"中信消费金融有限公司2025至2027年度外部数据服务框架协议采购入围中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中信消费金融有限公司","winner":"-","amount":"-","date":"2025-06-23"},{"title":"企业风险审查服务采购邀请 中标人北京市","type":"中标结果","tenderer":"中国司法大数据研究院有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-06-23"},{"title":"云南农信同业合作系统建设（整体业务系统重构）配套第三方应用软件（外部数据-工商数据）采购项目中标结果公示 中标人昆明市/西山区","type":"中标结果","tenderer":"云南省农村信用社科技结算中心","winner":"北京中数智汇科技股份有限公司","amount":"1,965,000元","date":"2025-06-19"},{"title":"中国铁塔2025年企业信用信息认证服务项目成交结果公示 中标人北京市","type":"中标结果","tenderer":"中国铁塔股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-06-16"},{"title":"企业信息查询软件会员服务采购结果公示(2025-JKEDLJ-F4005)(第1包) 候选人大连市","type":"候选人公示","tenderer":"-","winner":"-","amount":"-","date":"2025-06-13"},{"title":"2025年舆情数据采购项目信息服务合同公告 中标人","type":"合同公示","tenderer":"江苏银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-06-13"},{"title":"云南农信同业合作系统建设（整体业务系统重构）配套第三方应用软件（外部数据-工商数据）采购项目中标候选人公示 候选人昆明市/西山区","type":"候选人公示","tenderer":"云南省农村信用社科技结算中心","winner":"-","amount":"-","date":"2025-06-13"},{"title":"邮惠万家银行2025年企业工商信息数据采购项目标包1:工商基础信息中标候选人公示 候选人上海市","type":"候选人公示","tenderer":"中邮邮惠万家银行有限责任公司","winner":"-","amount":"-","date":"2025-06-04"},{"title":"上海银行2025-2028年基于工商数据的深度变量加工服务采购项目-上海银行2025-2028年基于工商数据的深度变量加工服务采购项目成交结果公告 中标人上海市","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-06-03"},{"title":"上海银行2025-2028年基于工商数据的深度变量加工服务采购项目采购结果公示 中标人上海市","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-06-03"},{"title":"中信信托年金业务资讯数据服务2025年-2026年采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中信信托有限责任公司","winner":"-","amount":"-","date":"2025-05-30"},{"title":"广州农村商业银行电子营业执照应用服务项目成交结果公告 中标人广州市/天河区","type":"中标结果","tenderer":"广州农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"100,000元","date":"2025-05-29"},{"title":"中国铁塔2025年企业信用信息认证服务项目成交候选供应商公示 候选人北京市","type":"候选人公示","tenderer":"中国铁塔股份有限公司","winner":"-","amount":"-","date":"2025-05-29"},{"title":"中国移动通信集团云南有限公司2025年至2026年工商注册信息验真服务支撑采购项目（第二次）_中选结果公示 中标人","type":"中标结果","tenderer":"中国移动通信集团云南有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-05-28"},{"title":"中国光大银行招投标外部数据服务采购项目公开招标中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国光大银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-05-27"},{"title":"上海银行2025-2028年基于工商数据的深度变量加工服务采购项目-上海银行2025-2028年基于工商数据的深度变量加工服务采购项目中标候选人公示 候选人上海市","type":"候选人公示","tenderer":"上海银行股份有限公司","winner":"-","amount":"-","date":"2025-05-26"},{"title":"成都农商银行2025年外部数据采购-企业综合信息数据查询服务采购项目评标结果公示 候选人成都市/武侯区","type":"候选人公示","tenderer":"成都农村商业银行股份有限公司","winner":"-","amount":"-","date":"2025-05-22"},{"title":"2025年外部数据采购-企业综合信息数据查询服务采购项目评标结果公示 候选人成都市/武侯区","type":"候选人公示","tenderer":"成都农村商业银行股份有限公司","winner":"-","amount":"-","date":"2025-05-22"},{"title":"湖南银行总行第9次集采会结果公示 中标人","type":"中标结果","tenderer":"湖南银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-05-22"},{"title":"中国光大银行招投标外部数据服务采购项目公开招标中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2025-05-20"},{"title":"中国移动通信集团云南有限公司2025年至2026年工商注册信息验真服务支撑采购项目（第二次）_中选候选人公示 候选人","type":"候选人公示","tenderer":"中国移动通信集团云南有限公司","winner":"-","amount":"-","date":"2025-05-20"},{"title":"产业分析报告服务项目结果公告 候选人北京市","type":"中标结果","tenderer":"中国人寿财产保险股份有限公司","winner":"上海生腾数据科技有限公司 浙江有数数智科技有限公司 北京视野智慧数字科技有限公司","amount":"20,000元","date":"2025-05-14"},{"title":"新疆天山农村商业银行股份有限公司企业信息查询集中采购项目中标结果公示 候选人乌鲁木齐市/天山区","type":"中标结果","tenderer":"新疆天山农村商业银行股份有限公司","winner":"企查查科技股份有限公司","amount":"404,082元","date":"2025-05-13"},{"title":"【中电鸿信】关联关系核查技术支撑项目询比结果公示 中标人北京市","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-05-13"},{"title":"中信金融租赁有限公司外部数据管理平台集中采购项目中标候选人公示 候选人天津市","type":"候选人公示","tenderer":"中信金融租赁有限公司","winner":"-","amount":"-","date":"2025-05-13"},{"title":"华润深国投信托有限公司华润信托反洗钱监测企业外部数据采购项目谈判采购结果公告 中标人深圳市/福田区","type":"中标结果","tenderer":"华润深国投信托有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-05-12"},{"title":"【中电鸿信】关联关系核查技术支撑项目成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"中电鸿信","winner":"-","amount":"-","date":"2025-05-08"},{"title":"徽商银行关于产业数据的采购项目第二次评标结果公示 候选人合肥市/蜀山区","type":"候选人公示","tenderer":"徽商银行股份有限公司","winner":"-","amount":"-","date":"2025-05-08"},{"title":"2025年工商数据采购项目数据信息服务合同公告 中标人","type":"合同公示","tenderer":"江苏银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-04-18"},{"title":"江苏银行股份有限公司2025年企业任职画像数据采购项目信息服务合同公告 中标人","type":"合同公示","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-04-18"},{"title":"2025年-2026年企业金融数据采购项目中标候选人公示 候选人上海市","type":"候选人公示","tenderer":"上证所信息网络有限公司","winner":"-","amount":"-","date":"2025-04-16"},{"title":"新疆银行企业工商数据服务商入围项目中标结果公示 中标人候选人乌鲁木齐市/天山区","type":"中标结果","tenderer":"新疆银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"1.05元","date":"2025-04-14"},{"title":"关于浙商银行电子营业执照数据采购的成交结果公告 中标人杭州市/上城区","type":"中标结果","tenderer":"浙商银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"700,000元","date":"2025-03-28"},{"title":"关于浙商银行电子营业执照数据采购单一来源采购公示 中标人杭州市/萧山区","type":"中标结果","tenderer":"浙商银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-03-10"},{"title":"浙江省成套工程有限公司关于中国光大银行杭州分行企业信息外部查询平台会员账户采购的成交结果公告 中标人杭州市","type":"中标结果","tenderer":"中国光大银行股份有限公司杭州分行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-03-10"},{"title":"杭州市实业投资集团有限公司“实业智投”平台企业基本数据采购（2025）中标候选人公示 候选人杭州市","type":"候选人公示","tenderer":"杭州市实业投资集团有限公司","winner":"-","amount":"-","date":"2025-03-07"},{"title":"广州银行企业信息数据服务采购项目中标结果公示 中标人广州市/天河区","type":"中标结果","tenderer":"广州银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"500,000元","date":"2025-03-06"},{"title":"徽商银行关于企业标签等外部数据的采购项目第二次评标结果公示 候选人合肥市","type":"候选人公示","tenderer":"徽商银行股份有限公司","winner":"-","amount":"-","date":"2025-03-04"},{"title":"中国邮政储蓄银行2025-2027年信用卡中心企业照面信息数据服务项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国邮政储蓄银行股份有限公司信用卡中心","winner":"-","amount":"-","date":"2025-03-04"},{"title":"浙江省成套工程有限公司关于的中国光大银行杭州分行企业信息外部查询平台会员账户采购的成交候选人公示 候选人杭州市","type":"候选人公示","tenderer":"中国光大银行股份有限公司杭州分行","winner":"-","amount":"-","date":"2025-03-04"},{"title":"中国银保信企业信息基础数据采购项目中标结果公示 中标人北京市","type":"中标结果","tenderer":"中国银行保险信息技术管理有限公司","winner":"北京中数智汇科技股份有限公司","amount":"1,340,000元","date":"2025-02-24"},{"title":"中国银保信企业信息基础数据采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国银行保险信息技术管理有限公司","winner":"-","amount":"-","date":"2025-02-18"},{"title":"湖南省农村信用社联合社企业客户引入第三方数据采购项目中标候选人公示 候选人长沙市/岳麓区","type":"候选人公示","tenderer":"湖南省农村信用社联合社","winner":"-","amount":"-","date":"2025-02-18"},{"title":"中国期货业协会工商数据接入服务采购 中标人北京市","type":"中标结果","tenderer":"中国期货业协会","winner":"北京中数智汇科技股份有限公司","amount":"356,000元","date":"2025-02-14"},{"title":"2025-2027年商户及支付受理终端位置相关数据更新服务采购项目（二次）（包3）中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"网联清算有限公司","winner":"-","amount":"-","date":"2025-02-12"},{"title":"河北银行企业划型数据服务项目（三次）中标候选人公示 候选人石家庄市","type":"候选人公示","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2025-02-10"},{"title":"河南汇融数字科技有限公司企业工商信息数据服务项目谈判采购评审公示 候选人郑州市/金水区","type":"中标结果","tenderer":"河南汇融数字科技有限公司","winner":"北京金堤征信服务有限公司","amount":"-","date":"2025-02-07"},{"title":"网联清算有限公司2025-2027年商户及支付受理终端位置相关数据更新服务采购项目IP数据更新服务包件采购合同公告 中标人北京市","type":"合同公示","tenderer":"网联清算有限公司","winner":"北京中数智汇科技股份有限公司","amount":"444,000元","date":"2025-01-26"},{"title":"[建信金科]事项九：2023年外部数据采购补充协议-工商数据（2024年8月1日-2024年8月31日）采购结果信息公开 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-01-24"},{"title":"[建信金科]事项一：2024年外部数据采购项目-工商数据（2024年9月1日-2025年8月31日）采购结果信息公开 中标人上海市","type":"中标结果","tenderer":"建信金融科技有限责任公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-01-24"},{"title":"第三方企业信息资质查询服务采购项目中选结果公告 中标人北京市","type":"中标结果","tenderer":"中国国际航空股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-01-13"},{"title":"“反欺诈系统关联关系”产品及服务中标公告 中标人北京市","type":"中标结果","tenderer":"中国出口信用保险公司","winner":"北京中数智汇科技股份有限公司","amount":"2,320,000元","date":"2025-01-07"},{"title":"邮惠万家银行2024年企业风险信息采购项目单一来源采前公示 中标人上海市","type":"中标结果","tenderer":"中邮邮惠万家银行有限责任公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2025-01-03"},{"title":"2024-2028年公民及企业身份信息核验服务项目中标公告 中标人北京市","type":"中标结果","tenderer":"网联清算有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,130,000元","date":"2025-01-02"},{"title":"2024年中国电信贵州公司政企沙盘及客户树数据梳理咨询服务采购成交候选人公示 候选人","type":"候选人公示","tenderer":"中国电信股份有限公司贵州分公司","winner":"-","amount":"-","date":"2025-01-02"},{"title":"2024年中电福富信息科技有限公司BM业务数据体系规划之标签应用项目询比结果公示 中标人福州市/晋安区","type":"中标结果","tenderer":"中电福富信息科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-12-26"},{"title":"中国电信2024年大模型数据集建设工程（第一批标包2、3、4、5、6第二次招标）中标候选人公示 候选人","type":"中标结果","tenderer":"中国电信","winner":"上海库帕思科技有限公司 天翼征信有限公司","amount":"5,480,730元","date":"2024-12-20"},{"title":"中国电信2024年大模型数据集建设工程（第一批标包2、3、4、5、6第二次招标）中标候选人公示 候选人","type":"候选人公示","tenderer":"中国电信","winner":"-","amount":"-","date":"2024-12-20"},{"title":"2024-2028年公民及企业身份信息核验服务项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"网联清算有限公司","winner":"-","amount":"-","date":"2024-12-20"},{"title":"2024年中电福富信息科技有限公司BM业务数据体系规划之标签应用项目成交候选人公示 候选人福州市/鼓楼区","type":"候选人公示","tenderer":"中电福富信息科技有限公司","winner":"-","amount":"-","date":"2024-12-20"},{"title":"2024年中国电信客户关系树数据运营服务项目询比结果公示 中标人","type":"中标结果","tenderer":"中国电信","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-12-19"},{"title":"2025-2027年商户及支付受理终端位置相关数据更新服务采购项目（包1）中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"网联清算有限公司","winner":"-","amount":"-","date":"2024-12-17"},{"title":"工商类数据源采购项目拟成交公示 中标人北京市","type":"中标结果","tenderer":"中化资本数字科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-12-17"},{"title":"南方电网供应链数据服务采购项目-结果公示 中标人广州市/越秀区","type":"中标结果","tenderer":"广发银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-12-12"},{"title":"北京银行2025-2026年京客图谱平台园区及企业营销相关数据服务项目成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-12-03"},{"title":"中国医疗器械有限公司第三方风险排查系统中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国医疗器械有限公司","winner":"-","amount":"-","date":"2024-11-29"},{"title":"天翼电子商务有限公司2024年-2025年企业信息标签化服务项目成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼电子商务有限公司","winner":"-","amount":"-","date":"2024-11-28"},{"title":"天翼电子商务有限公司2024年-2025年招投标中标商情信息定制化服务项目成交候选人公示 候选人北京市","type":"候选人公示","tenderer":"天翼电子商务有限公司","winner":"-","amount":"-","date":"2024-11-28"},{"title":"2024年中国电信客户关系树数据运营服务项目成交候选人公示 候选人","type":"候选人公示","tenderer":"中国电信","winner":"-","amount":"-","date":"2024-11-26"},{"title":"国信证券三年IP地址归属地数据采购项目结果公告 中标人深圳市","type":"中标结果","tenderer":"国信证券","winner":"北京中数智汇科技股份有限公司","amount":"135,000元","date":"2024-11-21"},{"title":"股东及股东关联方定制化数据服务项目-结果公示 中标人广州市/越秀区","type":"中标结果","tenderer":"广发银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"858,600元","date":"2024-11-15"},{"title":"长沙银行股份有限公司“2024年-工商数据引入”项目成交结果公示 中标人长沙市/岳麓区","type":"中标结果","tenderer":"长沙银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"3,000,000元","date":"2024-11-08"},{"title":"采购企业法人及股东身份核验数据项目结果公告 中标人北京市","type":"中标结果","tenderer":"中国银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-11-08"},{"title":"2024年中国电信上海公司企业工商数据更新及客户洞察运营支撑技术服务项目询比结果公示 中标人上海市","type":"中标结果","tenderer":"中国电信上海公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-10-30"},{"title":"2024年中国电信上海公司企业工商数据更新及客户洞察运营支撑技术服务项目询比结果公示 中标人上海市","type":"中标结果","tenderer":"中国电信上海公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-10-30"},{"title":"2024.10.29泸州银行股份有限公司关于财汇金融数据库信息服务（第二次）成交候选人公示 候选人泸州市","type":"候选人公示","tenderer":"泸州银行股份有限公司","winner":"-","amount":"-","date":"2024-10-29"},{"title":"中国电信山东分公司2024年中小微市场企业甄选咨询服务采购项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司山东分公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2024-10-29"},{"title":"2024年全渠中心电子营业执照认证项目询价结果公示 中标人北京市","type":"中标结果","tenderer":"中国电信股份有限公司全渠道运营中心","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-10-28"},{"title":"中国电信山东分公司2024年中小微市场企业甄选咨询服务采购项目中选候选人公示 候选人","type":"候选人公示","tenderer":"中国电信份有限公司山东分公司","winner":"-","amount":"-","date":"2024-10-22"},{"title":"中国电信山东分公司2024年中小微市场企业甄选咨询服务采购项目中选候选人公示 候选人","type":"候选人公示","tenderer":"中国电信份有限公司山东分公司","winner":"-","amount":"-","date":"2024-10-22"},{"title":"中电信数智科技有限公司宁夏分公司2024年工商大数据采购项目（第二次）中选结果公示 中标人","type":"中标结果","tenderer":"中电信数智科技有限公司宁夏分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-10-22"},{"title":"2024年中国电信上海公司企业工商数据更新及客户洞察运营支撑技术服务项目成交候选人公示 候选人","type":"候选人公示","tenderer":"中国电信上海公司","winner":"-","amount":"-","date":"2024-10-21"},{"title":"HNFZ2024-09-0-03528第2次华能贵诚企业信息查询服务结果公告 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"51,000元","date":"2024-10-16"},{"title":"中国光大银行企业科技创新外部数据服务项目公开招标中标结果公 中标人北京市","type":"中标结果","tenderer":"中国光大银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"480,000元","date":"2024-10-09"},{"title":"中国光大银行企业科技创新外部数据服务项目公开招标中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2024-09-30"},{"title":"北京银行2024年工商大数据服务采购项目成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,800,000元","date":"2024-09-24"},{"title":"2024年外部数据购置项目（子项目7：外部数据应用运营项目）采购结果公告 中标人广州市/越秀区","type":"中标结果","tenderer":"广州越秀企业集团股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-09-23"},{"title":"北京航信采购企业信息查询工具供应商 中标人","type":"中标结果","tenderer":"北京航信","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-09-23"},{"title":"中国银行股份有限公司企业ESG外部数据采购项目招标结果公示 中标人北京市","type":"中标结果","tenderer":"中国银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,700,000元","date":"2024-09-18"},{"title":"中国银行股份有限公司企业ESG外部数据采购项目 中标人北京市","type":"中标结果","tenderer":"中国银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,700,000元","date":"2024-09-18"},{"title":"【中电鸿信】产数交易稽查服务企业关系信息查询项目询价结果公示 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-09-04"},{"title":"在线服务公司2024-2027年政企大数据应用系统工商企业数据服务支撑项目_中选结果公示 中标人洛阳市","type":"中标结果","tenderer":"中移在线服务有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-08-19"},{"title":"在线服务公司2024-2027年政企大数据应用系统工商企业数据服务支撑项目_中选候选人公示 候选人洛阳市","type":"候选人公示","tenderer":"中移在线服务有限公司","winner":"-","amount":"-","date":"2024-08-15"},{"title":"人保财险2024年科技及小微企业数据服务项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国人民保险集团股份有限公司","winner":"-","amount":"-","date":"2024-08-15"},{"title":"招商银行采购结果公告 中标人深圳市/福田区","type":"中标结果","tenderer":"招商银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-08-14"},{"title":"2024年全渠中心企业审核核验项目询价结果公示 中标人北京市","type":"中标结果","tenderer":"中国电信股份有限公司全渠道运营中心","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-08-14"},{"title":"工银科技外部信息数据源采购项目-中标候选人公示 候选人保定市/容城县","type":"候选人公示","tenderer":"工银科技有限公司","winner":"-","amount":"-","date":"2024-08-08"},{"title":"工银科技外部信息数据源采购项目-中标候选人公示 候选人保定市/容城县","type":"候选人公示","tenderer":"工银科技有限公司","winner":"-","amount":"-","date":"2024-07-29"},{"title":"2024年Comstar自动化做市系统交易员账号信息服务合同公告 中标人","type":"合同公示","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-07-22"},{"title":"【银联商务2024-2025年度企业及互联网信息核查服务定点采购项目】成交候选人公示 候选人","type":"候选人公示","tenderer":"银联商务股份有限公司","winner":"-","amount":"-","date":"2024-07-05"},{"title":"【银联商务2024-2025年度企业及互联网信息核查服务定点采购项目】成交候选人 候选人","type":"中标结果","tenderer":"银联商务股份有限公司","winner":"浙江有数数智科技有限公司","amount":"-","date":"2024-07-05"},{"title":"北京银行客企查外部企业数据采购项目成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"228,000元","date":"2024-07-02"},{"title":"企业综合信息服务项目（2024年）采购合同 中标人深圳市","type":"合同公示","tenderer":"深圳市标准技术研究院","winner":"北京中数智汇科技股份有限公司","amount":"180,000元","date":"2024-07-02"},{"title":"企业综合信息服务项目 中标人深圳市","type":"中标结果","tenderer":"深圳市标准技术研究院","winner":"北京中数智汇科技股份有限公司","amount":"180,000元","date":"2024-07-01"},{"title":"张家港农商银行“外部数据-中数工商类数据采购项目”成交结果公示 中标人苏州市/张家港市","type":"中标结果","tenderer":"江苏张家港农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-06-24"},{"title":"2024年彭博新增终端信息服务合同合同公告 中标人","type":"合同公示","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-06-21"},{"title":"零售线上贷款外部数据-工商数据-采购项目结果公告 中标人","type":"中标结果","tenderer":"上海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-06-21"},{"title":"青岛工行智慧信贷项目（数据服务）中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司重庆分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-06-12"},{"title":"风险指标类数据采购项目-结果公示 中标人广州市/越秀区","type":"中标结果","tenderer":"广发银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"550,000元","date":"2024-05-14"},{"title":"中国邮政储蓄银行企业工商风险信息及关联知识图谱数据服务采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国邮政储蓄银行股份有限公司","winner":"-","amount":"-","date":"2024-05-08"},{"title":"中国邮政储蓄银行企业工商风险信息及关联知识图谱数据服务采购项目 中标人北京市","type":"中标结果","tenderer":"中国邮政储蓄银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-05-08"},{"title":"2024年重点客户政企市场营销调研服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司重庆分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-05-06"},{"title":"昆仑银行企业查询产品采购-企业查询产品采购项目 中标人","type":"中标结果","tenderer":"昆仑银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-04-22"},{"title":"中国信达资产管理股份有限公司外部数据采购及组件支持服务项目-第3/4/5/6包中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国信达资产管理股份有限公司","winner":"-","amount":"-","date":"2024-04-18"},{"title":"工商查询2.0服务项目（第二次）成交供应商公示 中标人","type":"中标结果","tenderer":"中国电信","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-04-02"},{"title":"齐商银行股份有限公司客服智能化及招投标数据采购项目成交公告 中标人淄博市/张店区","type":"中标结果","tenderer":"齐商银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"78,000元","date":"2024-04-01"},{"title":"北京银行2023年电子营业执照数据服务采购项目采购结果公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"349,200元","date":"2024-04-01"},{"title":"交通银行股份有限公司深圳分行2024-2027年(三年）企业信息查询及数据拓客平台付费账户采购项目结果公示 候选人深圳市/福田区","type":"候选人公示","tenderer":"交通银行股份有限公司深圳分行","winner":"-","amount":"-","date":"2024-03-25"},{"title":"2023年司法舆情等外部数据引入项目采购结果公示 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-03-18"},{"title":"20240226长城证券营运管理部2024年反洗钱客户信息识别服务项目第2轮询价书的采购结果 中标人","type":"中标结果","tenderer":"长城证券营运管理部","winner":"北京中数智汇科技股份有限公司","amount":"141,000元","date":"2024-03-15"},{"title":"中电信数智科技有限公司2024-2026年供应商系统外部企业信息查询接口服务公开比选项目中选人公示 中标人北京市","type":"中标结果","tenderer":"中电信数智科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-03-13"},{"title":"天翼征信有限公司2024年空壳企业查询服务项目比选-中选候选人公示 候选人上海市","type":"候选人公示","tenderer":"天翼征信有限公司","winner":"-","amount":"-","date":"2024-01-30"},{"title":"反洗钱受益所有人识别服务采购 候选人","type":"候选人公示","tenderer":"一汽汽车金融有限公司","winner":"-","amount":"-","date":"2024-01-30"},{"title":"企业规模划型服务2024年采购项目-结果公示 中标人广州市/越秀区","type":"中标结果","tenderer":"广发银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-01-29"},{"title":"山西银行企业数据采购项目中标候选人公示 候选人太原市/小店区","type":"候选人公示","tenderer":"山西银行股份有限公司","winner":"-","amount":"-","date":"2024-01-22"},{"title":"上海资信有限公司企业公开信息维度补充及信息持续更新服务采购项目的中标候选人公示 候选人","type":"候选人公示","tenderer":"上海资信有限公司","winner":"-","amount":"-","date":"2024-01-18"},{"title":"安徽省农村信用社外部数据服务采购中标结果公告 中标人","type":"中标结果","tenderer":"安徽省农村信用社联合社","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"-","date":"2024-01-16"},{"title":"数据归集入库项目(第二次)中标候选人公示 候选人","type":"候选人公示","tenderer":"上海理想信息产业(集团)有限公司","winner":"-","amount":"-","date":"2024-01-15"},{"title":"[建信金科]工商数据采购结果信息公开 中标人","type":"中标结果","tenderer":"建信金融科技有限责任公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-01-11"},{"title":"安徽省农村信用社外部数据服务采购中标候选人公示 候选人","type":"候选人公示","tenderer":"安徽省农村信用社联合社","winner":"-","amount":"-","date":"2024-01-10"},{"title":"交通银行总行集中采购项目采购结果 中标人","type":"中标结果","tenderer":"交通银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-01-09"},{"title":"【设备类】中国电建华科软公司企业综合信息服务采购项目成交公示 中标人齐齐哈尔市/建华区","type":"中标结果","tenderer":"中国电建华科软公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-01-08"},{"title":"“反欺诈系统关联关系”产品及服务中标公告 中标人北京市","type":"中标结果","tenderer":"中国出口信用保险公司","winner":"北京中数智汇科技股份有限公司","amount":"2,590,000元","date":"2024-01-05"},{"title":"云宙时代2023年IP地址离线数据库项目（第二次）中选候选人公示 候选人北京市","type":"候选人公示","tenderer":"云宙时代科技有限公司","winner":"-","amount":"-","date":"2024-01-05"},{"title":"中国工商银行工银科技中国农业发展银行2023年度外部接入数据服务项目工商数据采购信息披露 中标人松原市/宁江区","type":"中标结果","tenderer":"中国农业发展银行松原市分行营业部","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-01-04"},{"title":"北京银行2023年电子营业执照数据服务采购项目单一来源公示 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2024-01-04"},{"title":"张家口银行股份有限公司企业征信数据采购入围项目中标候选人公示 候选人张家口市/桥东区","type":"候选人公示","tenderer":"张家口银行股份有限公司","winner":"-","amount":"-","date":"2024-01-03"},{"title":"交通银行总行集中采购项目采购结果 中标人","type":"中标结果","tenderer":"交通银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-12-27"},{"title":"北京银行京客图谱平台园区及企业营销相关数据服务项目-成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"370,000元","date":"2023-12-26"},{"title":"浙商银行股份有限公司中数工商数据、受益所有人数据采购项目成交结果公告 中标人杭州市/上城区","type":"中标结果","tenderer":"浙商银行股份有限公司杭州分行","winner":"北京中数智汇科技股份有限公司","amount":"1,250,000元","date":"2023-12-25"},{"title":"数据归集入库项目（第二次）中选结果公示 中标人上海市","type":"中标结果","tenderer":"上海理想信息产业(集团)有限公司","winner":"北京中数智汇科技股份有限公司","amount":"463,990元","date":"2023-12-22"},{"title":"外部数据应用优化项目采购结果公告 中标人广州市/越秀区","type":"中标结果","tenderer":"广州越秀企业集团股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-12-22"},{"title":"交通银行总行集中采购项目采购结果 中标人","type":"中标结果","tenderer":"交通银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-12-21"},{"title":"南航营销委企业信息数据购买项目成交结果公示 中标人","type":"中标结果","tenderer":"中国南方航空股份有限公司营销管理委员会","winner":"北京中数智汇科技股份有限公司","amount":"380,000元","date":"2023-12-14"},{"title":"2023年全渠中心企业身份核验项目询价结果公示 中标人北京市","type":"中标结果","tenderer":"中国通信建设集团有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-12-13"},{"title":"2023年-2025年收入保障技术支持服务项目_中选候选人公示 候选人","type":"候选人公示","tenderer":"中国移动通信集团辽宁有限公司","winner":"-","amount":"-","date":"2023-12-08"},{"title":"中国电信2023年三责体系企业信息标签化及政企客户电子证照ICT服务支撑项目单一来源采购公示 中标人北京市","type":"中标结果","tenderer":"中国电信股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-12-08"},{"title":"中国长城资产管理股份有限公司外部工商企业数据采购项目中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国长城资产管理股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"642,000元","date":"2023-12-05"},{"title":"中国铁塔2023年企业信用信息查询服务项目中选候选人结果公示 候选人北京市","type":"候选人公示","tenderer":"中国铁塔股份有限公司","winner":"-","amount":"-","date":"2023-12-05"},{"title":"中国铁塔2023年企业信用信息查询服务项目中选候选人结果公示 中标人北京市","type":"中标结果","tenderer":"中国铁塔股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-12-05"},{"title":"中国长城资产管理股份有限公司外部工商企业数据采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国长城资产管理股份有限公司","winner":"-","amount":"-","date":"2023-12-01"},{"title":"工商类数据采购拟成交公示 中标人成都市","type":"中标结果","tenderer":"中化资本数字科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-11-28"},{"title":"2023年中国电信上海公司医疗数据治理技术支撑服务项目公示 候选人","type":"候选人公示","tenderer":"中国电信","winner":"-","amount":"-","date":"2023-11-23"},{"title":"咪咕视讯2023-2024年公网IP地址地理位置归属信息服务项目_中选候选人公示 候选人","type":"候选人公示","tenderer":"咪咕视讯科技有限公司","winner":"-","amount":"-","date":"2023-11-20"},{"title":"中国建材集团财务有限公司企业信用数据采购项目-中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国建材集团财务有限公司","winner":"-","amount":"-","date":"2023-11-16"},{"title":"河南汇融科技服务有限公司司法风险外部数据服务项目谈判采购评审公示 候选人郑州市","type":"中标结果","tenderer":"河南汇融科技服务有限公司","winner":"中国司法大数据研究院有限公司","amount":"-","date":"2023-11-13"},{"title":"黑龙江移动政企营销支撑服务项目_中选候选人公示 候选人","type":"候选人公示","tenderer":"中国移动通信集团黑龙江有限公司","winner":"-","amount":"-","date":"2023-11-10"},{"title":"新疆农村信用社采购对公客户第三方数据项目中标公告 中标人乌鲁木齐市/天山区","type":"中标结果","tenderer":"新疆维吾尔自治区农村信用联合社","winner":"北京中数智汇科技股份有限公司","amount":"560,000元","date":"2023-11-02"},{"title":"长沙银行企业客户画像数据采购中标候选人公示 候选人长沙市/岳麓区","type":"候选人公示","tenderer":"长沙银行股份有限公司","winner":"-","amount":"-","date":"2023-10-31"},{"title":"SPDB-ZH-202310229上海浦东发展银行总行2023-2024年度工商数据“企业综合信息服务单一来源采购信息公告 中标人","type":"中标结果","tenderer":"上海浦东发展银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-10-24"},{"title":"北京银行2023年对公工商大数据采购项目-成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,950,000元","date":"2023-10-20"},{"title":"人保财险绿色产业数据库采购项目中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国人民保险集团股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"180,000元","date":"2023-10-12"},{"title":"中国人民保险集团股份有限公司“人保财险绿色产业数据库采购项目”中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国人民保险集团股份有限公司","winner":"-","amount":"-","date":"2023-09-28"},{"title":"中国光大银行“绿色信贷识别和环境效益测算工具外部数据服务项目”公开招标中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2023-09-22"},{"title":"集团关联关系外部数据项目结果公告 中标人上海市","type":"中标结果","tenderer":"上海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-09-18"},{"title":"浦银金融租赁股份有限公司企业工商外部数据接口服务项目采购成交结果公告 中标人上海市","type":"中标结果","tenderer":"浦银金融租赁股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-09-14"},{"title":"中国光大银行“基础工商外部数据服务采购项目”公开招标中标结果公告 中标人北京市","type":"中标结果","tenderer":"中国光大银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"9,600,000元","date":"2023-09-14"},{"title":"广发银行股份有限公司股东及股东关联方定制化数据库项目-结果公示 中标人广州市/越秀区","type":"中标结果","tenderer":"广发银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"150,000元","date":"2023-09-14"},{"title":"中国光大银行基础工商外部数据服务采购项目公开招标中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2023-09-08"},{"title":"2023年全维度交易数据指标画像能力建设项目中标公告 中标人北京市","type":"中标结果","tenderer":"网联清算有限公司","winner":"北京中数智汇科技股份有限公司 等 3 家","amount":"180,000元","date":"2023-09-05"},{"title":"2023年全维度交易数据指标画像能力建设项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"网联清算有限公司","winner":"-","amount":"-","date":"2023-09-01"},{"title":"江苏省农村信用社联合社采购项目成交结果公示 中标人南京市/建邺区","type":"中标结果","tenderer":"江苏省农村信用社联合社","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2023-08-31"},{"title":"中国电信北京公司2023年北京商客市场空间数据采集公开比选项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信北京公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-08-16"},{"title":"中移（杭州）信息技术有限公司2023年-2024年沿街商铺小微企业数据支撑服务采购项目_中选候选人公示 候选人杭州市","type":"候选人公示","tenderer":"中移(杭州)信息技术有限公司","winner":"-","amount":"-","date":"2023-08-11"},{"title":"2024年商户管理企业信息核验服务项目中标公告 中标人北京市","type":"中标结果","tenderer":"网联清算有限公司","winner":"北京中数智汇科技股份有限公司","amount":"400,000元","date":"2023-08-04"},{"title":"2024年商户管理企业信息核验服务项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"网联清算有限公司","winner":"-","amount":"-","date":"2023-07-31"},{"title":"自然资源部信息中心房地产企业工商数据产品数据购置成交公告 中标人北京市","type":"中标结果","tenderer":"自然资源部信息中心","winner":"北京中数智汇科技股份有限公司","amount":"45,000元","date":"2023-07-24"},{"title":"金企通公司企业工商数据采购方案中标公告 中标人青岛市/崂山区","type":"中标结果","tenderer":"青岛金企通信息服务有限公司","winner":"北京中数智汇科技股份有限公司","amount":"353,250元","date":"2023-07-07"},{"title":"湖北省农村信用社联合社网络信息中心外部大数据采购项目湖北省农村信用社联合社网络信息中心外部大数据采购项目中标结果公告 候选人武汉市/武昌区","type":"候选人公示","tenderer":"湖北省农村信用社联合社网络信息中心","winner":"-","amount":"-","date":"2023-06-28"},{"title":"企业工商信息查询（API数据接口）服务项目中选人公示 中标人信阳市","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"207,000元","date":"2023-06-26"},{"title":"中国邮政储蓄银行单位工商信息数据服务采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国邮政储蓄银行股份有限公司","winner":"-","amount":"-","date":"2023-06-12"},{"title":"中原银行企业工商数据服务采购入围项目-结果公告 候选人郑州市/中原区","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"上海安硕企业征信服务有限公司","amount":"-","date":"2023-06-07"},{"title":"中原银行企业工商数据服务采购入围项目-中标候选人公示 候选人郑州市/中原区","type":"候选人公示","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2023-05-31"},{"title":"【湖北省中心】湖北省农村信用社联合社网络信息中心外部大数据采购项目湖北省农村信用社联合社网络信息中心外部大数据采购项目评标结果公示(标段编号HBSJ-202304QT-011001001) ... 展开 候选人武汉市/武昌区","type":"候选人公示","tenderer":"湖北省农村信用社联合社网络信息中心","winner":"-","amount":"-","date":"2023-05-18"},{"title":"河北银行产业图谱、园区数据、商机事件等数据采购项目中标候选人公示 候选人石家庄市","type":"候选人公示","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2023-05-12"},{"title":"标准技术研究-代码管理与应用 中标人深圳市","type":"中标结果","tenderer":"深圳市标准技术研究院","winner":"北京中数智汇科技股份有限公司","amount":"98,400元","date":"2023-05-11"},{"title":"标准技术研究-代码管理与应用 中标人深圳市","type":"中标结果","tenderer":"深圳市标准技术研究院","winner":"北京中数智汇科技股份有限公司","amount":"99,900元","date":"2023-05-09"},{"title":"国家开发银行工商信息数据采购项目成交结果公告 中标人","type":"中标结果","tenderer":"国家开发银行","winner":"北京中数智汇科技股份有限公司","amount":"800,000元","date":"2023-05-06"},{"title":"“反欺诈系统关联关系”产品及服务中标公告 中标人北京市","type":"中标结果","tenderer":"中国出口信用保险公司","winner":"北京中数智汇科技股份有限公司","amount":"3,490,000元","date":"2023-04-28"},{"title":"中国长城资产管理股份有限公司外部数据管理平台采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国长城资产管理股份有限公司","winner":"-","amount":"-","date":"2023-04-20"},{"title":"中原银行股份有限公司2023年上半年外部数据平台优化项目中标候选人公示 候选人郑州市/中原区","type":"候选人公示","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2023-04-13"},{"title":"【银联商务2023年度企业及互联网信息核查服务协议定点采购项目】结果公告 中标人","type":"中标结果","tenderer":"银联商务股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-04-11"},{"title":"20230323长城证券营运管理部反洗钱客户信息识别服务项目询价书的采购结果 中标人","type":"中标结果","tenderer":"长城证券营运管理部","winner":"北京中数智汇科技股份有限公司","amount":"49,000.01元","date":"2023-04-11"},{"title":"江苏银行股份有限公司工商数据服务采购项目数据信息服务合同合同公告 中标人","type":"合同公示","tenderer":"江苏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-03-31"},{"title":"邮惠万家银行企业经营信息数据采购项目（第二标段：企业工商四要素验证）中标候选人公示 候选人","type":"候选人公示","tenderer":"中邮邮惠万家银行有限责任公司","winner":"-","amount":"-","date":"2023-03-28"},{"title":"邮惠万家银行企业经营信息数据采购项目（第三标段：企业工商信息数据）中标候选人公示 候选人","type":"候选人公示","tenderer":"中邮邮惠万家银行有限责任公司","winner":"-","amount":"-","date":"2023-03-28"},{"title":"全网企业名称数据服务项目采购结果公示 中标人上海市","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-03-28"},{"title":"2022年司法舆情等外部数据引入项目采购结果公示 中标人北京市","type":"中标结果","tenderer":"华夏银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-03-14"},{"title":"湖南银行2023年2月27日总行第2次集采会结果公示 中标人","type":"中标结果","tenderer":"湖南银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-03-03"},{"title":"湖南银行企业工商大数据采购项目 中标人长沙市","type":"中标结果","tenderer":"湖南银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-03-01"},{"title":"湖南银行总行第2次集采会结果公示 中标人","type":"中标结果","tenderer":"湖南银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2023-02-28"},{"title":"中国华融资产管理股份有限公司辅助尽调项目数据采购项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国华融资产管理股份有限公司","winner":"-","amount":"-","date":"2023-01-28"},{"title":"SPDB-ZH(JG)-202301041上海浦东发展银行信用卡中心2022年获客企业关联关系认定服务采购项目成交结果公告 中标人","type":"中标结果","tenderer":"上海浦东发展银行信用卡中心","winner":"北京中数智汇科技股份有限公司","amount":"700,000元","date":"2023-01-16"},{"title":"长沙银行股份有限公司工商数据采购项目成交侯选人公示 中标人长沙市/长沙县","type":"中标结果","tenderer":"长沙银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"3,600,000元","date":"2023-01-13"},{"title":"北京银行企业数据查询客户端采购项目-中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"北京银行股份有限公司","winner":"-","amount":"-","date":"2023-01-06"},{"title":"企业合规知识接口服务直接采购 中标人","type":"中标结果","tenderer":"中国司法大数据研究院有限公司","winner":"北京中数智汇科技股份有限公司","amount":"100,000元","date":"2023-01-05"},{"title":"湖南银行企业工商大数据采购项目单一来源采购公示 中标人","type":"中标结果","tenderer":"湖南银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-12-30"},{"title":"工商数据接入服务采购结果公示 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"478,000元","date":"2022-12-30"},{"title":"工商数据采购项目单一来源采购公示 中标人长沙市/岳麓区","type":"中标结果","tenderer":"长沙银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-12-30"},{"title":"受益所有人识别服务采购 候选人长春市","type":"候选人公示","tenderer":"一汽资本控股有限公司","winner":"-","amount":"-","date":"2022-12-29"},{"title":"ESG基础数据采购项目中标结果公示 中标人上海市","type":"中标结果","tenderer":"中证指数有限公司","winner":"北京中数智汇科技股份有限公司","amount":"1,650,000元","date":"2022-12-23"},{"title":"夸父项目2022年数据引入及支付图谱项目项下数据引入采购项目（企业工商及司法数据及服务分项）（二次）中标结果公告 中标人北京市","type":"中标结果","tenderer":"网联清算有限公司","winner":"北京中数智汇科技股份有限公司","amount":"700,000元","date":"2022-12-20"},{"title":"ESG基础数据采购项目中标候选人公示 候选人上海市","type":"候选人公示","tenderer":"中证指数有限公司","winner":"-","amount":"-","date":"2022-12-19"},{"title":"工商数据采购结果信息公开 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-12-16"},{"title":"夸父项目2022年数据引入及支付图谱项目项下数据引入采购项目（企业工商及司法数据及服务分项）（二次）中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"网联清算有限公司","winner":"-","amount":"-","date":"2022-12-15"},{"title":"吉林省财政预算管理一体化系统项目（一期推广）-预算管理一体化系统采购技术服务中标候选人公示 候选人长春市","type":"候选人公示","tenderer":"吉林省吉林祥云信息技术有限公司","winner":"-","amount":"-","date":"2022-12-08"},{"title":"[建信金科]集团派系数据采购结果信息公开 中标人","type":"中标结果","tenderer":"建信金融科技有限责任公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-12-06"},{"title":"天津滨海农村商业银行股份有限公司2022年中数工商数据采购项目成交结果公示 中标人天津市","type":"中标结果","tenderer":"天津滨海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-11-28"},{"title":"SPDB-ZH-202211370上海浦东发展银行总行2022-2023年工商数据项目单一来源采购信息公告 中标人","type":"中标结果","tenderer":"上海浦东发展银行总行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-11-23"},{"title":"天津滨海农村商业银行股份有限公司2022年中数工商数据采购项目采用单一来源采购方式的公示 中标人天津市","type":"中标结果","tenderer":"天津滨海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-11-15"},{"title":"上海银行债券类网络舆情和信息监测数据采购项目采购结果公示 中标人","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-10-27"},{"title":"成都银行工商数据服务供应商采购项目结果公示 中标人成都市","type":"中标结果","tenderer":"成都银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-10-25"},{"title":"徽商银行关于外部数据管理系统建设采购项目评标结果公示 候选人合肥市","type":"候选人公示","tenderer":"徽商银行股份有限公司","winner":"-","amount":"-","date":"2022-10-18"},{"title":"徽商银行关于外部数据管理系统建设采购项目评标结果公示 候选人合肥市","type":"候选人公示","tenderer":"徽商银行股份有限公司","winner":"-","amount":"-","date":"2022-10-18"},{"title":"徽商银行关于外部数据管理系统建设采购项目的评标结果公示 候选人合肥市","type":"候选人公示","tenderer":"徽商银行股份有限公司","winner":"-","amount":"-","date":"2022-10-18"},{"title":"北京银行小企业业务系统数据引入（2022）单一来源采购结果公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"100元","date":"2022-09-30"},{"title":"北京银行小企业业务系统数据引入（2022）单一来源采购结果公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"100,000元","date":"2022-09-30"},{"title":"北京银行2022年对公工商大数据采购项目成交公告 中标人北京市","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"3,000,000元","date":"2022-09-26"},{"title":"新疆维吾尔自治区农村信用社联合社新疆农村信用社数据治理数据采购项目（二次）成交公告 中标人","type":"中标结果","tenderer":"新疆农村信用社","winner":"北京中数智汇科技股份有限公司","amount":"145,000元","date":"2022-09-21"},{"title":"北京银行小企业业务系统数据引入（2022）单一来源采购公告 中标人","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-09-20"},{"title":"北京银行小企业业务系统数据引入（2022）单一来源采购公告 中标人","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-09-20"},{"title":"北京银行2022年对公工商大数据采购项目-单一来源采购公示 中标人","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-09-13"},{"title":"网联清算有限公司2023年公民与企业信息验证服务项目采购结果公告 中标人北京市","type":"中标结果","tenderer":"网联清算有限公司","winner":"北京中数智汇科技股份有限公司","amount":"1,389,300元","date":"2022-09-06"},{"title":"张家港农商银行“外部数据工商、受益人数据采购项目”成交结果公示 中标人苏州市/张家港市","type":"中标结果","tenderer":"江苏张家港农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-08-19"},{"title":"中移（杭州）信息技术有限公司2022年沿街商铺小微企业数据支撑服务采购项目_中选结果公示 中标人杭州市","type":"中标结果","tenderer":"中移(杭州)信息技术有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-08-10"},{"title":"中移（杭州）信息技术有限公司2022年沿街商铺小微企业数据支撑服务采购项目_公示 候选人杭州市","type":"候选人公示","tenderer":"中移(杭州)信息技术有限公司","winner":"-","amount":"-","date":"2022-08-05"},{"title":"秦皇岛银行股份有限公司企业基本信息采购项目二次中标候选人公示 候选人秦皇岛市","type":"候选人公示","tenderer":"秦皇岛银行股份有限公司","winner":"-","amount":"-","date":"2022-07-29"},{"title":"2022年(二阶段)外部数据采购项目-中数智汇子项结果公示 中标人成都市/武侯区","type":"中标结果","tenderer":"成都农商银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-07-25"},{"title":"陕西金融控股集团外部企业数据采购项目采购结果公示 候选人西安市","type":"中标结果","tenderer":"陕西金融控股集团有限公司","winner":"企查查科技有限公司","amount":"120,000元","date":"2022-07-22"},{"title":"中银金融科技有限公司外部数据（工商、司法、专利）选型入围项目采购结果公告 中标人","type":"中标结果","tenderer":"中银金融科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-07-20"},{"title":"外部数据应用建设项目采购结果公告 中标人广州市/越秀区","type":"中标结果","tenderer":"广州越秀企业集团股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,107,700元","date":"2022-07-11"},{"title":"人保财险2022年企业数据服务采购项目成交结果公告 中标人北京市","type":"中标结果","tenderer":"中国人民保险集团股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"1,000,000元","date":"2022-07-11"},{"title":"2022年中国联通企业信息和标讯数据服务项目中选候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国联合网络通信有限公司","winner":"-","amount":"-","date":"2022-07-07"},{"title":"2022年中国电信上海公司政企客户事业群企业工商数据更新服务项目公示 中标人","type":"中标结果","tenderer":"中国电信上海公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-06-16"},{"title":"秦皇岛银行股份有限公司企业工商及司法数据采购项目结果公示 中标人秦皇岛市","type":"中标结果","tenderer":"秦皇岛银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-06-09"},{"title":"秦皇岛银行股份有限公司受益人信息采购项目结果公示 中标人秦皇岛市","type":"中标结果","tenderer":"秦皇岛银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-06-09"},{"title":"关于外部数据查询平台及相关企业综合数据服务采购的中标结果公告[浙商银行股份有限公司] 中标人杭州市/萧山区","type":"中标结果","tenderer":"浙商银行股份有限公司杭州分行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-06-02"},{"title":"秦皇岛银行股份有限公司受益人信息采购项目中标候选人公示 候选人秦皇岛市","type":"候选人公示","tenderer":"秦皇岛银行股份有限公司","winner":"-","amount":"-","date":"2022-06-01"},{"title":"秦皇岛银行股份有限公司企业工商及司法数据采购项目中标候选人公示 候选人秦皇岛市","type":"候选人公示","tenderer":"秦皇岛银行股份有限公司","winner":"-","amount":"-","date":"2022-06-01"},{"title":"中标通知书（北京中数智汇科技股份有限公司） 中标人","type":"中标结果","tenderer":"重庆兴农智能科技有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-05-18"},{"title":"浦银租赁企业工商外部数据接口服务项目单一来源采购公示表 中标人上海市","type":"中标结果","tenderer":"浦银金融租赁股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-05-16"},{"title":"中国电信股份有限公司江苏分公司2022年企业营销数据咨询服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司江苏分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-05-07"},{"title":"中国电信股份有限公司江苏分公司2022年企业营销数据咨询服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司江苏分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-05-07"},{"title":"2022年苏州银行企业工商类外部数据服务采购框架项目成交结果公示 中标人苏州市","type":"中标结果","tenderer":"苏州银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"40,000元","date":"2022-04-28"},{"title":"上海银行深度变量加工工商数据采购项目采购结果公示 中标人","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-04-25"},{"title":"中国邮政储蓄银行外部舆情及各类行政处罚等数据服务项目中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国邮政储蓄银行股份有限公司","winner":"-","amount":"-","date":"2022-04-22"},{"title":"中国光大银行债券风险和财务反欺诈外部数据采购项目公开招标中标候选人公示 候选人北京市","type":"候选人公示","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2022-04-13"},{"title":"中国电信股份有限公司江苏分公司2022年营销数据咨询服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司江苏分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-04-08"},{"title":"天津滨海农村商业银行小微企业识别信息采购项目成交结果公示 中标人天津市","type":"中标结果","tenderer":"天津滨海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-02-28"},{"title":"天津滨海农村商业银行小微企业识别信息采购项目采用单一来源采购方式的公示 中标人天津市","type":"中标结果","tenderer":"天津滨海农村商业银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-02-18"},{"title":"金企通公司企业工商数据服务采购方案中标公告 中标人青岛市/崂山区","type":"中标结果","tenderer":"青岛国信金融控股有限公司","winner":"北京中数智汇科技股份有限公司","amount":"266,000元","date":"2022-02-17"},{"title":"上海银行工商公开数据采购项目采购结果公示 中标人","type":"中标结果","tenderer":"上海银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-02-17"},{"title":"上海国际招标有限公司关于上海资信有限公司替代数据和产品服务平台建设项目软件开发采购成交候选人公示 候选人上海市","type":"候选人公示","tenderer":"上海资信有限公司","winner":"-","amount":"-","date":"2022-02-11"},{"title":"SPDB-ZH-2021120400上海浦东发展银行总行2022年度工商数据“企业综合信息服务”项目单一来源采购信息公告 中标人","type":"中标结果","tenderer":"上海浦东发展银行总行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-01-04"},{"title":"SPDB-ZH(JG)-2021050238上海浦东发展银行总行互联网金融信息交换平台电子营业执照前置建设项目采购成交结果公告 中标人","type":"中标结果","tenderer":"上海浦东发展银行总行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-01-04"},{"title":"SPDB-ZH-2021070176上海浦东发展银行总行2021年度工商数据“企业综合数据服务”项目单一来源采购信息公告 中标人","type":"中标结果","tenderer":"上海浦东发展银行总行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2022-01-04"},{"title":"中国电信山东分公司2021-2022年政企市场空间数据咨询采购项目中选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司山东分公司","winner":"-","amount":"-","date":"2021-12-28"},{"title":"晋商银行对公客户视图及营销管理系统外部数据项目结果公示 候选人","type":"中标结果","tenderer":"晋商银行","winner":"浙江有数数智科技有限公司","amount":"455,000元","date":"2021-12-20"},{"title":"中原银行工商数据服务采购入围项目-入围结果公示 中标人候选人","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2021-12-15"},{"title":"中原银行工商数据服务采购入围项目-入围候选人公示 候选人","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2021-12-09"},{"title":"华融湘江银行总行第28次集采会结果公示 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"-","date":"2021-11-26"},{"title":"浦银租赁集团家谱外部数据源采购项目采购成交结果公告 候选人","type":"中标结果","tenderer":"浦银金融租赁股份有限公司","winner":"上海恒生聚源数据服务有限公司","amount":"95,000元","date":"2021-10-26"},{"title":"票交所企业信息系统信息数据服务项目竞争性磋商结果公示 中标人","type":"中标结果","tenderer":"上海票据交易所股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-10-19"},{"title":"2021年中国联通总部政企客户信息数据服务项目中选候选人公示 候选人","type":"中标结果","tenderer":"中国联合网络通信有限公司","winner":"-","amount":"-","date":"2021-10-18"},{"title":"华融湘江银行关于企业工商大数据采购项目的单一来源采购公示 候选人","type":"招标公告","tenderer":"-","winner":"-","amount":"-","date":"2021-10-14"},{"title":"华融湘江银行关于企业工商大数据采购项目的单一来源采购公示 中标人","type":"中标结果","tenderer":"华融湘江银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-10-14"},{"title":"2021年中国联通黑龙江营销数据咨询服务公开比选采购中选候选人公示 候选人","type":"中标结果","tenderer":"中国联合网络通信有限公司黑龙江省分公司","winner":"-","amount":"-","date":"2021-09-14"},{"title":"北京银行2021年对公工商大数据采购项目中标候选人公示 候选人东城区","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"-","amount":"-","date":"2021-09-13"},{"title":"【银联商务2021年企业及互联网信息核查服务采购项目】结果公示 中标人","type":"中标结果","tenderer":"银联商务股份有限公司","winner":"北京中数智汇科技股份有限公司 等 6 家","amount":"-","date":"2021-09-01"},{"title":"【银联商务2021年企业及互联网信息核查服务采购项目】结果公示 候选人","type":"中标结果","tenderer":"银联商务股份有限公司","winner":"中国银联股份有限公司厦门分公司","amount":"-","date":"2021-09-01"},{"title":"2021年工商数据服务采购结果信息公开 中标人","type":"中标结果","tenderer":"中国建设银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-08-27"},{"title":"[建信金科]进出口银行外部数据项目所需工商集团派系数据库服务采购结果信息公开 中标人","type":"中标结果","tenderer":"建信金融科技有限责任公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-08-26"},{"title":"中标候选人公示（外部数据采购项目） 候选人","type":"中标结果","tenderer":"中国信达资产管理股份有限公司","winner":"-","amount":"-","date":"2021-08-26"},{"title":"中原银行工商数据服务采购项目-结果公告 中标人候选人","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2021-08-25"},{"title":"中原银行工商数据服务采购项目-结果公告 中标人","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"-","date":"2021-08-25"},{"title":"中原银行工商数据服务采购项目-中标候选人公示 候选人","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2021-08-19"},{"title":"中原银行工商数据服务采购项目-中标候选人公示 候选人","type":"中标结果","tenderer":"中原银行股份有限公司","winner":"-","amount":"-","date":"2021-08-19"},{"title":"物资公司电子商务中心供应商管理企业综合信息服务单一来源采购项目 中标人昌平区","type":"中标结果","tenderer":"国家能源集团物资有限公司电子商务中心","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-08-17"},{"title":"河北银行采购工商数据服务项目二标段 中标人","type":"招标公告","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"180,000元","date":"2021-08-11"},{"title":"河北银行采购工商数据服务项目一标段 中标人","type":"招标公告","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"1,050,000元","date":"2021-08-11"},{"title":"河北银行采购工商数据服务项目二标段 中标人石家庄市","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-08-11"},{"title":"河北银行采购工商数据服务项目二标段 中标人","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"180,000元","date":"2021-08-10"},{"title":"河北银行采购工商数据服务项目一标段 中标人石家庄市","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-08-10"},{"title":"中国电信股份有限公司成都分公司2021年市场空间清理服务项目中选人公示 候选人成都市","type":"中标结果","tenderer":"中国电信股份有限公司成都分公司","winner":"-","amount":"-","date":"2021-08-02"},{"title":"中国电信股份有限公司成都分公司2021年市场空间清理服务项目中选人公示 中标人成都市","type":"中标结果","tenderer":"中国电信股份有限公司成都分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-08-02"},{"title":"河北银行采购工商数据服务项目二标段 中标人石家庄市","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-07-30"},{"title":"河北银行采购工商数据服务项目二标段 候选人","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2021-07-30"},{"title":"河北银行采购工商数据服务项目一标段 候选人","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"-","amount":"-","date":"2021-07-30"},{"title":"河北银行采购工商数据服务项目一标段 中标人石家庄市","type":"中标结果","tenderer":"河北银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-07-30"},{"title":"河北银行数据统一服务平台项目 候选人石家庄市","type":"中标结果","tenderer":"河北银行","winner":"-","amount":"-","date":"2021-07-20"},{"title":"航天科工网络信息发展有限公司主体风险管理中标候选人公示 候选人","type":"中标结果","tenderer":"航天科工网络信息发展有限公司","winner":"-","amount":"-","date":"2021-07-06"},{"title":"中数智汇工商数据采购项目公示 候选人","type":"招标公告","tenderer":"交通银行股份有限公司","winner":"-","amount":"-","date":"2021-06-22"},{"title":"中国邮政储蓄银行工商信息类外部数据服务采购项目-01包：单位工商信息数据中标候选人公示 候选人西城区","type":"中标结果","tenderer":"中国邮政储蓄银行股份有限公司","winner":"-","amount":"-","date":"2021-06-04"},{"title":"中国邮政储蓄银行工商信息类外部数据服务采购项目-02包：企业工商风险信息及关联知识图谱中标候选人公示 中标人","type":"中标结果","tenderer":"中国邮政储蓄银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,200,000元","date":"2021-06-04"},{"title":"中国邮政储蓄银行工商信息类外部数据服务采购项目-01包：单位工商信息数据中标候选人公示 候选人","type":"中标结果","tenderer":"中国邮政储蓄银行股份有限公司","winner":"-","amount":"-","date":"2021-06-04"},{"title":"在线服务公司2020-2023年网罗天下工商企业数据服务支撑项目_中选... 中标人","type":"中标结果","tenderer":"中移在线服务有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-05-19"},{"title":"在线服务公司2020-2023年网罗天下工商企业数据服务支撑项目_中选结果公示 中标人洛阳市","type":"中标结果","tenderer":"中移在线服务有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-05-19"},{"title":"在线服务公司2020-2023年网罗天下工商企业数据服务支撑项目_中选... 候选人","type":"中标结果","tenderer":"中移在线服务有限公司","winner":"-","amount":"-","date":"2021-05-14"},{"title":"在线服务公司2020-2023年网罗天下工商企业数据服务支撑项目_中选候选人公示 候选人广州市","type":"中标结果","tenderer":"公诚管理咨询有限公司","winner":"-","amount":"-","date":"2021-05-14"},{"title":"北京银行2021年框架入围项目招标评标公示 候选人","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"-","amount":"-","date":"2021-04-21"},{"title":"辽宁省农村信用社企业信息外部数据采购项目中标结果公示 中标人沈阳市/皇姑区","type":"中标结果","tenderer":"辽宁省农村信用社联合社","winner":"北京中数智汇科技股份有限公司 等 3 家","amount":"800,000元","date":"2021-04-13"},{"title":"辽宁省农村信用社企业信息外部数据采购项目中标候选人公示 候选人","type":"中标结果","tenderer":"辽宁省农村信用社","winner":"-","amount":"-","date":"2021-04-09"},{"title":"政企CRM客户视图数据梳理及建模技术服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信集团有限公司西藏分公司","winner":"北京中数智汇科技股份有限公司","amount":"347,680元","date":"2021-02-26"},{"title":"政企CRM客户视图数据梳理及建模技术服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信集团有限公司西藏分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2021-02-26"},{"title":"北京银行电子营业执照对接项目中标候选人公示 候选人东城区","type":"中标结果","tenderer":"中机国际招标有限公司","winner":"-","amount":"-","date":"2021-01-18"},{"title":"政企CRM客户视图数据梳理及建模技术服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信集团有限公司西藏分公司","winner":"北京中数智汇科技股份有限公司","amount":"347,680元","date":"2021-01-15"},{"title":"佛山市禅城区发展和改革局佛山市禅城区基于区块链的公共信用信息共享服务平台的中标（成交）公告 候选人佛山市/禅城区","type":"中标结果","tenderer":"佛山市禅城区发展和改革局","winner":"-","amount":"-","date":"2020-12-18"},{"title":"佛山市禅城区基于区块链的公共信用信息共享服务平台项目中标公告 候选人佛山市/禅城区","type":"中标结果","tenderer":"佛山市禅城区发展和改革局","winner":"金电联行(北京)信息技术有限公司","amount":"2,750,000元","date":"2020-12-18"},{"title":"佛山市禅城区发展和改革局佛山市禅城区基于区块链的公共信用信息共享服务平台竞争性磋商中标（成交）结果公告 候选人佛山市/禅城区","type":"中标结果","tenderer":"佛山市禅城区发展和改革局","winner":"金电联行(北京)信息技术有限公司","amount":"2,750,000元","date":"2020-12-18"},{"title":"徽商银行关于全国工商数据的采购项目中标结果公示 候选人","type":"中标结果","tenderer":"徽商银行股份有限公司","winner":"-","amount":"-","date":"2020-11-26"},{"title":"江西银信工程造价咨询有限公司关于江西银行信贷风险监测和住宅类押品价值等外部数据采购项目（项目编号：JXYX-JXYH-2020-0703-1）中标结果变更公告 ... 展开 中标人","type":"公告变更","tenderer":"江西银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"960,000元","date":"2020-11-25"},{"title":"中国电信股份有限公司云南分公司2020年政商慧营销数据咨询服务项目中选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司云南分公司","winner":"-","amount":"-","date":"2020-11-16"},{"title":"2020年深圳电信政企客户360度画像及应用平台开发项目软件开发服务采购中选人公示 中标人深圳市","type":"中标结果","tenderer":"中国电信股份有限公司深圳分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2020-11-09"},{"title":"甘肃银行股份有限公司外部数据采购项目中标公告 中标人","type":"中标结果","tenderer":"甘肃银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"-","date":"2020-09-02"},{"title":"中国电信股份有限公司湖北分公司2020年政企客户数据外采比选项目中选人公示 中标人候选人","type":"中标结果","tenderer":"中国电信股份有限公司湖北分公司","winner":"北京中数智汇科技股份有限公司","amount":"593,600元","date":"2020-09-02"},{"title":"甘肃银行股份有限公司外部数据采购项目 中标人","type":"中标结果","tenderer":"甘肃银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"488,000元","date":"2020-09-02"},{"title":"2020年对公工商大数据采购项目招标结果公告 中标人","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"2,880,000元","date":"2020-08-28"},{"title":"2020年对公工商大数据采购项目招标评标公示 候选人","type":"中标结果","tenderer":"北京银行股份有限公司","winner":"-","amount":"-","date":"2020-08-24"},{"title":"中国信达资产管理股份有限公司外部数据采购项目-工商类数据服务中标候选人公示 候选人","type":"中标结果","tenderer":"中国信达资产管理股份有限公司","winner":"-","amount":"-","date":"2020-08-10"},{"title":"中国光大银行“外部工商数据服务项目”公开招标中标结果公告 中标人","type":"中标结果","tenderer":"中国光大银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2020-07-29"},{"title":"中国光大银行外部工商数据服务项目公开招标中标候选人公示 候选人","type":"中标结果","tenderer":"中国光大银行股份有限公司","winner":"-","amount":"-","date":"2020-07-23"},{"title":"2020年深圳电信政企客户精准营销探索服务采购中选人公示 中标人深圳市","type":"中标结果","tenderer":"中国电信股份有限公司深圳分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2020-07-16"},{"title":"华夏银行信用卡中心企业及行业信息延续性采购项目采购结果公示 中标人","type":"中标结果","tenderer":"华夏银行股份有限公司信用卡中心","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2020-06-10"},{"title":"渤海银行工商数据入围采购项目成交公示 （项目编号：0747-2060SCCTJ007A） 候选人","type":"中标结果","tenderer":"渤海银行股份有限公司","winner":"-","amount":"-","date":"2020-05-13"},{"title":"天津银行股份有限公司外部数据采购（第一包：企业数据服务）中标结果公示 中标人","type":"中标结果","tenderer":"天津银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"-","date":"2020-05-13"},{"title":"2019年中国电信广东公司政企大数据挖掘及应用软件采购项目(重新招标）-中标结果公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司广东分公司","winner":"北京中数智汇科技股份有限公司 等 2 家","amount":"410,962元","date":"2020-04-03"},{"title":"中国电信河北分公司2020年外部企业数据及市场分析报告采购项目中选人公示 候选人","type":"中标结果","tenderer":"-","winner":"-","amount":"-","date":"2020-03-25"},{"title":"中信银行信用卡中心单位综合信息查询服务采购项目中标结果公告 候选人","type":"中标结果","tenderer":"中信银行股份有限公司信用卡中心","winner":"-","amount":"-","date":"2020-03-25"},{"title":"华融湘江银行企业工商大数据采购项目单一来源采购公示 候选人","type":"招标公告","tenderer":"-","winner":"-","amount":"-","date":"2020-02-25"},{"title":"中国电信山西分公司2020-2021年山西省全量企业、个体工商注册信息数据采购项目中选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司山西分公司","winner":"-","amount":"-","date":"2019-12-23"},{"title":"2019年政企市场空间数据咨询服务项目技术支撑服务采购中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司宁夏分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2019-12-21"},{"title":"中国农业银行2019年对公开户流程优化企业信息数据服务采购项目项目采购结果公告 中标人候选人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"795,000元","date":"2019-12-19"},{"title":"中国电信股份有限公司四川分公司2019年政商校市场空间清理服务项目中选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司四川分公司","winner":"-","amount":"-","date":"2019-11-12"},{"title":"中化资本有限公司对公数据服务采购项目入围结果公告 候选人","type":"中标结果","tenderer":"中化资本有限公司","winner":"-","amount":"-","date":"2019-11-12"},{"title":"中化资本有限公司对公数据服务采购项目入围结果公告 候选人","type":"中标结果","tenderer":"中化资本有限公司","winner":"-","amount":"-","date":"2019-11-11"},{"title":"中国长城资产管理股份有限公司关于续采外部工商数据项目单一来源采购公示 候选人","type":"招标公告","tenderer":"-","winner":"-","amount":"-","date":"2019-11-05"},{"title":"2019-ZH-0225:对公客户外部数据服务采购项目采购结果 中标人","type":"中标结果","tenderer":"中信银行股份有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2019-10-23"},{"title":"中国电信山东分公司2019年智慧营销数据咨询服务项目中选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司山东分公司","winner":"-","amount":"-","date":"2019-10-08"},{"title":"2019年中国电信贵州公司全省政企客户数据清理支撑服务项目的结果-采购项目中标公示 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2019-08-29"},{"title":"电子商务中心第三方征信工商数据服务等的采购(2次挂网) 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2019-08-14"},{"title":"嘉兴银行工商数据查询服务采购项目中标（成交）公告（示）与中标（成交）通知书 中标人嘉兴市","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"290,000元","date":"2019-08-05"},{"title":"中国人民财产保险股份有限公司2019年企业信息服务采购项目中标候选人公示 候选人","type":"中标结果","tenderer":"中国人民财产保险股份有限公司","winner":"-","amount":"-","date":"2019-07-23"},{"title":"中国信达资产管理股份有限公司集团客户工商、司法类互联网数据服务采购项目中标候选人公示 候选人","type":"中标结果","tenderer":"中国信达资产管理股份有限公司","winner":"-","amount":"-","date":"2019-07-19"},{"title":"2019年甘肃分公司政企客户视图信息整理技术服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司甘肃分公司","winner":"北京中数智汇科技股份有限公司","amount":"485,000元","date":"2019-06-27"},{"title":"2019年中国电信上海公司政企CRM重构数据梳理及建模服务项目中标候选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司上海分公司政企客户部","winner":"-","amount":"-","date":"2019-05-27"},{"title":"中国电信股份有限公司安徽分公司2019-2022年政商校智慧营销数据咨询服务项目中选人公示 候选人","type":"中标结果","tenderer":"中国电信股份有限公司安徽分公司","winner":"-","amount":"-","date":"2019-05-27"},{"title":"中国邮政储蓄银行单位工商信息数据服务采购项目（二次）中标候选人公示 候选人","type":"中标结果","tenderer":"中国邮政储蓄银行股份有限公司","winner":"-","amount":"-","date":"2019-05-22"},{"title":"国网电子商务有限公司（国网雄安金融科技集团）2019年第二批服务类竞争性谈判采购项目成交结果公告 候选人","type":"中标结果","tenderer":"-","winner":"-","amount":"-","date":"2019-05-10"},{"title":"中国银行股份有限公司总行集中采购项目成交结果公示(2019年5月9日更新) 中标人候选人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司 等 14 家","amount":"-","date":"2019-05-09"},{"title":"烟台银行股份有限公司信用信息外部数据采购成交公告 中标人烟台市","type":"中标结果","tenderer":"烟台银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"500,000元","date":"2019-01-23"},{"title":"烟台银行股份有限公司信用信息外部数据采购成交公告 中标人烟台市","type":"中标结果","tenderer":"烟台银行股份有限公司","winner":"北京中数智汇科技股份有限公司 等 4 家","amount":"500,000元","date":"2019-01-16"},{"title":"企业精准营销单一来源采购结果公示 中标人","type":"中标结果","tenderer":"中国联合网络通信有限公司上海市分公司纪委","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2019-01-04"},{"title":"河北电信2018年外部企业数据信息采购项目中选人公示 候选人","type":"中标结果","tenderer":"-","winner":"-","amount":"-","date":"2018-11-20"},{"title":"山东移动2018年集客市场信息调研咨询_中选候选人公示 候选人","type":"中标结果","tenderer":"中国移动通信集团山东有限公司","winner":"-","amount":"-","date":"2018-11-08"},{"title":"中国电信股份有限公司四川分公司2018年政商校市场空间清理服务项目中选人公示 中标人","type":"中标结果","tenderer":"中国电信股份有限公司四川分公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2018-10-25"},{"title":"山东移动2018年集客市场信息调研项目_中选候选人公示 候选人","type":"中标结果","tenderer":"中国移动通信集团山东有限公司","winner":"-","amount":"-","date":"2018-07-05"},{"title":"交通银行股份有限公司购买中数智汇公司工商数据库识别受益所有人服务项目单一来源采购公示 候选人","type":"招标公告","tenderer":"交通银行股份有限公司","winner":"-","amount":"-","date":"2018-05-21"},{"title":"中国移动北京公司2018年集团客户信息服务项目_中选候选人公示 候选人","type":"中标结果","tenderer":"中国移动通信集团北京有限公司","winner":"-","amount":"-","date":"2018-03-29"},{"title":"中移在线网罗天下新注册工商企业数据服务支撑项目_单一来源采购信息公告 中标人","type":"招标公告","tenderer":"中移在线服务有限公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2018-01-19"},{"title":"中国农业银行股份有限公司工商数据服务项目结果公告 中标人","type":"中标结果","tenderer":"中国农业银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2017-12-22"},{"title":"中国农业银行股份有限公司工商数据服务项目中标公告 中标人","type":"中标结果","tenderer":"江苏省国际招标公司","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2017-12-22"},{"title":"2017年中国电信上海公司客户数据清理和精准营销项目 候选人","type":"中标结果","tenderer":"中国电信股份有限公司上海分公司","winner":"-","amount":"-","date":"2017-11-17"},{"title":"长沙银行客户知识图谱平台建设项目中标公示 候选人长沙市","type":"中标结果","tenderer":"长沙银行股份有限公司","winner":"-","amount":"-","date":"2017-10-26"},{"title":"交通银行股份有限公司风险监测系统工商红盾数据采购项目 单一来源采购公示 候选人","type":"招标公告","tenderer":"交通银行","winner":"-","amount":"-","date":"2017-10-25"},{"title":"中国光大银行全国工商系统数据服务咨询项目 中标结果公示 中标人","type":"中标结果","tenderer":"中国光大银行","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2016-11-07"},{"title":"工商注册信息获取接口整合项目采购结果公告 中标人","type":"中标结果","tenderer":"-","winner":"北京中数智汇科技股份有限公司","amount":"-","date":"2015-12-25"}],"allSuppliers":[{"name":"北京市炜衡律师事务所","legalRep":"张小炜","status":"在营（开业）","coop":"1","amount":"-","time":"2025-07-18","source":"招投标"},{"name":"北京云海互联科技有限公司","legalRep":"高兴双","status":"在营（开业）","coop":"1","amount":"163.11","time":"2019-01-01","source":"公开披露"},{"name":"上海大智慧财汇数据科技有限公司","legalRep":"冯卫强","status":"在营（开业）","coop":"2 详情","amount":"148.75","time":"2019-01-01","source":"公开披露"},{"name":"北京子旗信息技术有限公司","legalRep":"路清英","status":"在营（开业）","coop":"1","amount":"276.23","time":"2019-01-01","source":"公开披露"},{"name":"北京达鹏菲科技发展有限公司","legalRep":"孔令安","status":"注销","coop":"2 详情","amount":"226.63","time":"2019-01-01","source":"公开披露"},{"name":"全国组织机构统一社会信用代码数据服务中心","legalRep":"马思宇","status":"在营（开业）","coop":"2 详情","amount":"136.8","time":"2018-01-01","source":"公开披露"},{"name":"深圳市佳骏商业数据服务有限公司","legalRep":"俞倩倩","status":"在营（开业）","coop":"1","amount":"58.25","time":"2018-01-01","source":"公开披露"},{"name":"北京星缘新动力科技有限公司","legalRep":"冯翠娜","status":"在营（开业）","coop":"2 详情","amount":"103.2","time":"2018-01-01","source":"公开披露"},{"name":"北京东方森太科技发展有限公司","legalRep":"梁国春","status":"在营（开业）","coop":"1","amount":"54.12","time":"2017-01-01","source":"公开披露"},{"name":"北京众信高科科技有限公司","legalRep":"吴学智","status":"在营（开业）","coop":"1","amount":"121.65","time":"2017-01-01","source":"公开披露"},{"name":"北京中石兴业商贸有限公司","legalRep":"朱云翔","status":"注销","coop":"1","amount":"64.91","time":"2017-01-01","source":"公开披露"}],"crossRef":{"asSupplier":["上海大智慧财汇数据科技有限公司","冯卫强","在营（开业）","2 详情","148.75","2019-01-01","公开披露"],"asCustomer":["上海理想信息产业(集团)有限公司","李娜","在营（开业）","1","46.4","2023-12-22","招投标","科技/数据公司"]},"crossMatrix":{"苏州银行股份有限公司":{"浙江有数数智科技有限公司":[1,1]},"冀银金融租赁股份有限公司":{"上海大智慧财汇数据科技有限公司":[1,1]},"中原银行股份有限公司":{"上海安硕企业征信服务有限公司":[2,2]},"河南汇融数字科技有限公司":{"上海生腾数据科技有限公司":[1,1]},"中国人寿财产保险股份有限公司":{"上海生腾数据科技有限公司":[1,1],"浙江有数数智科技有限公司":[1,1]},"新疆天山农村商业银行股份有限公司":{"企查查科技股份有限公司":[1,1]}},"topCompForMatrix":["上海生腾数据科技有限公司","浙江有数数智科技有限公司","北京龙盾数据有限公司","北京千里马网信科技有限公司","上海大智慧财汇数据科技有限公司","上海凭安征信服务有限公司","上海安硕企业征信服务有限公司","企查查科技股份有限公司","郑州埃文科技有限公司","杭州同花顺数据开发有限公司"]}</script>
+
+<script>
+// ========== 错误兜底 ==========
+function showError(msg) {
+  document.getElementById('err-region').innerHTML = '<div class="err-banner" style="margin: 20px 24px 0;">⚠️ ' + msg + '</div>';
+}
+function safeRender(label, fn) {
+  try { fn(); } catch (e) {
+    console.error(label, e);
+    showError(label + ' 渲染失败：' + e.message);
+  }
+}
+
+// ========== 数据加载 ==========
+let RAW;
+try {
+  RAW = JSON.parse(document.getElementById('payload').textContent);
+} catch (e) {
+  showError('数据加载失败 (JSON 解析错误): ' + e.message);
+  throw e;
+}
+
+document.getElementById('scrape-time').textContent = (RAW.meta?.scrapedAt || '').slice(0,16).replace('T',' ');
+
+const kpi = RAW.kpi || {};
+const comps = RAW.competitors || [];
+const custs = RAW.customers || [];
+const monthly = RAW.monthly || {};
+const matrix = RAW.crossMatrix || {};
+const topComp = RAW.topCompForMatrix || [];
+const opps_win = RAW.oppAsWinnerBids || [];
+const opps_tender = RAW.oppAsTendererBids || [];
+const xref = RAW.crossRef || {};
+const newEntrants = RAW.newEntrants || [];
+const industryDist = RAW.industryDist || {};
+const bankSubtypes = RAW.bankSubtypes || [];
+const allBids = RAW.allBids || [];
+
+const todayStr = '2026-05-20';
+const today = new Date('2026-05-20');
+
+// ========== 全局时间过滤器 ==========
+let timeRange = 90; // 90 / 30 / 365 / 'all'
+function daysFromToday(dateStr) {
+  if (!dateStr) return null;
+  try {
+    const d = new Date(dateStr);
+    return (today - d) / 86400000;
+  } catch { return null; }
+}
+function inRange(dateStr) {
+  if (timeRange === 'all') return true;
+  const days = daysFromToday(dateStr);
+  return days != null && days >= 0 && days <= timeRange;
+}
+
+// 月度过滤器（独立 state，可被折线点击设置）
+let monthFilter = null;
+
+// ========== KPI 实时计算 ==========
+const fmtAmount = v => v >= 1e8 ? (v/1e8).toFixed(2)+'亿' : v >= 1e4 ? (v/1e4).toFixed(1)+'万' : Math.round(v).toLocaleString();
+const rangeLabel = () => timeRange === 'all' ? '全期' : ('近 ' + timeRange + ' 天');
+
+function renderKPI() {
+  // 银行客户占比 - 累计字段不受时间过滤
+  const bankPct = kpi.bankPct;
+  const bankTotal = kpi.bankTotal;
+  const totalCustomers = kpi.totalCustomers;
+  
+  // 时间窗口内的合同金额
+  let amtSum = 0, amtCount = 0;
+  allBids.forEach(b => {
+    if (!inRange(b.date)) return;
+    if (!b.amount || b.amount === '-') return;
+    const m = (b.amount.replace(/,/g,'')).match(/([\d.]+)/);
+    if (m) {
+      let v = parseFloat(m[1]);
+      if (b.amount.includes('万')) v *= 10000;
+      amtSum += v;
+      amtCount += 1;
+    }
+  });
+  
+  // 时间窗口内新对手 (met=1 且最新竞争在窗口内)
+  const newOppCount = comps.filter(c => c.met === 1 && inRange(c.latestCompete)).length;
+  
+  // 时间窗口内新银行客户
+  const newBankCount = custs.filter(c => 
+    bankSubtypes.includes(c.industry) && c.coopNum === 1 && inRange(c.time)
+  ).length;
+  
+  // 头号对手活跃度 - 上海生腾在窗口内出现次数
+  const shCount = allBids.filter(b => 
+    inRange(b.date) && (
+      (b.winner||'').includes('上海生腾') || (b.tenderer||'').includes('上海生腾')
+    )
+  ).length;
+  
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="card" style="padding: var(--s-4);">
+      <div class="stat-label">① 银行客户占比</div>
+      <div style="font-size: var(--f-2xl); font-weight: var(--w-sb);" class="kpi-num mt-2">${bankTotal}<span style="font-size: var(--f-md); color: var(--faint);">/${totalCustomers}</span></div>
+      <div style="font-size: var(--f-sm); color: var(--muted);" class="num-mono mt-1">${bankPct}% 银行系（含 6 类）</div>
+      <div class="src-note mt-1">[累计字段 · 不随时间窗口变化]</div>
+    </div>
+    <div class="card" style="padding: var(--s-4);">
+      <div class="stat-label">② 合同金额合计</div>
+      <div style="font-size: var(--f-2xl); font-weight: var(--w-sb);" class="kpi-num mt-2">${fmtAmount(amtSum)}</div>
+      <div style="font-size: var(--f-sm); color: var(--muted);" class="num-mono mt-1">基于 ${amtCount} 条已披露</div>
+      <div class="src-note mt-1">[${rangeLabel()} · 总样本 ${allBids.length} 条招投标，仅 112 条披露金额]</div>
+    </div>
+    <div class="card" style="padding: var(--s-4);">
+      <div class="stat-label">③ 新对手</div>
+      <div style="font-size: var(--f-xl); font-weight: var(--w-sb);" class="kpi-num mt-2">${newOppCount}<span style="font-size: var(--f-md); color: var(--faint);"> 家</span></div>
+      <div style="font-size: var(--f-sm); color: var(--muted);" class="mt-1">首次相遇且 met=1</div>
+      <div class="src-note mt-1">[${rangeLabel()} · latestCompete 在窗口内]</div>
+    </div>
+    <div class="card" style="padding: var(--s-4);">
+      <div class="stat-label">④ 新银行客户</div>
+      <div style="font-size: var(--f-xl); font-weight: var(--w-sb);" class="kpi-num mt-2">${newBankCount}<span style="font-size: var(--f-md); color: var(--faint);"> 家</span></div>
+      <div style="font-size: var(--f-sm); color: var(--muted);" class="mt-1">首次合作 coop=1</div>
+      <div class="src-note mt-1">[${rangeLabel()} · 含 6 类银行]</div>
+    </div>
+    <div class="card" style="padding: var(--s-4);">
+      <div class="stat-label">⑤ 头号对手活跃度</div>
+      <div style="font-size: var(--f-xl); font-weight: var(--w-sb);" class="kpi-num mt-2">${shCount}<span style="font-size: var(--f-md); color: var(--faint);"> 次</span></div>
+      <div style="font-size: var(--f-sm); color: var(--muted);" class="mt-1">上海生腾 出现次数</div>
+      <div class="src-note mt-1">[${rangeLabel()} · winner/tenderer 含"上海生腾" · 累计 34 次]</div>
+    </div>
+    <div class="card" style="padding: var(--s-4);">
+      <div class="stat-label">⑥ 数据更新</div>
+      <div style="font-size: var(--f-xl); font-weight: var(--w-sb); color: var(--muted);" class="kpi-num mt-2">${(RAW.meta?.scrapedAt || '').slice(5,10)}</div>
+      <div style="font-size: var(--f-sm); color: var(--muted);" class="num-mono mt-1">${(RAW.meta?.scrapedAt || '').slice(11,16)} UTC</div>
+      <div class="src-note mt-1">[抓取自 qibook.com 经营信息]</div>
+    </div>
+  `;
+}
+
+// ========== 矩阵 - 单色蓝梯度 + 水平列名 + onclick ==========
+function renderMatrix() {
+  const matrixCusts = Object.keys(matrix).sort((a,b) => {
+    const sa = Object.values(matrix[a]).reduce((s,v)=>s+v[0],0);
+    const sb = Object.values(matrix[b]).reduce((s,v)=>s+v[0],0);
+    return sb - sa;
+  });
+  // 找最大单元格值用于梯度
+  let maxCell = 1;
+  matrixCusts.forEach(cn => topComp.forEach(opn => {
+    const v = matrix[cn]?.[opn]?.[0] || 0;
+    if (v > maxCell) maxCell = v;
+  }));
+  
+  // 列名转水平短名（取前 6 字 + 第二行）
+  const shortName = (n) => {
+    if (n.length <= 6) return n;
+    const cut = Math.ceil(n.length / 2);
+    return n.slice(0, cut) + '\n' + n.slice(cut, Math.min(n.length, cut + 8));
+  };
+  
+  let html = '<thead><tr><th class="row-h">客户 ↓ / 对手 →</th>';
+  topComp.forEach(c => {
+    html += `<th class="col-h" title="${c}"><span class="col-name">${shortName(c)}</span></th>`;
+  });
+  html += '<th class="col-h" style="background:#f1f5f9;">行合计</th></tr></thead><tbody>';
+  
+  matrixCusts.forEach(custName => {
+    const cust = custs.find(c => c.name === custName);
+    html += `<tr><td class="row-label" title="${custName}">${custName.length>22?custName.slice(0,20)+'…':custName}<div class="src-note">合作 ${cust?.coopNum||'?'} · ${cust?.industry||'?'}</div></td>`;
+    let rowSum = 0;
+    topComp.forEach(opn => {
+      const cell = matrix[custName]?.[opn];
+      const v = cell ? cell[0] : 0;
+      if (v > 0) {
+        const opacity = 0.12 + (v / maxCell) * 0.55;
+        const textColor = opacity > 0.4 ? '#fff' : 'var(--accent)';
+        html += `<td class="cell" style="background: rgba(30, 64, 175, ${opacity.toFixed(2)}); color: ${textColor};" data-cust="${custName}" data-opp="${opn}" title="${opn} 在 ${custName} 处中标 ${v} 次">${v}</td>`;
+        rowSum += v;
+      } else {
+        html += '<td class="cell cell-z">·</td>';
+      }
+    });
+    html += `<td class="cell row-sum"><b>${rowSum}</b></td></tr>`;
+  });
+  html += '</tbody>';
+  document.getElementById('matrix-table').innerHTML = html;
+  document.getElementById('zs-win-bids').textContent = allBids.filter(b => (b.winner||'').startsWith('北京中数智汇')).length;
+  
+  // 单元格 onclick → 跳对手主表
+  document.querySelectorAll('.matrix td.cell:not(.cell-z)').forEach(td => {
+    td.onclick = () => {
+      const opp = td.dataset.opp;
+      tableState.scope = 'all';
+      document.querySelectorAll('#scope-seg button').forEach(b => b.classList.toggle('active', b.dataset.scope === 'all'));
+      tableState.expanded.add(opp);
+      renderCompTable();
+      document.getElementById('collapse-all').style.display = 'inline-block';
+      // 滚动到对手主表对应行
+      setTimeout(() => {
+        const row = document.querySelector(`#comp-tbody tr[data-name="${CSS.escape(opp)}"]`);
+        if (row) {
+          row.scrollIntoView({behavior:'smooth', block:'center'});
+          row.style.outline = '2px solid var(--accent)';
+          setTimeout(() => row.style.outline = '', 1800);
+        }
+      }, 100);
+    };
+  });
+}
+
+// ========== 对手主表 ==========
+const tableState = { sortKey: 'met', sortAsc: false, filter: '', scope: 'meaningful', expanded: new Set() };
+
+function badgesFor(c) {
+  const out = [];
+  if (c.isSupplier) out.push('<span class="badge badge-accent" title="对手 + 供应商">供应商</span>');
+  if (c.isCustomer) out.push('<span class="badge badge-accent" title="对手 + 客户">客户</span>');
+  if (c.asTendererCount > 0) out.push(`<span class="badge" title="作为招标人 ${c.asTendererCount} 次">招 ${c.asTendererCount}</span>`);
+  if (c.asWinnerCount > 0) out.push(`<span class="badge" title="作为中标人 ${c.asWinnerCount} 次">中 ${c.asWinnerCount}</span>`);
+  if (c.isNewEntrant) out.push('<span class="badge badge-warn" title="2022 后成立">新</span>');
+  return out.join('') || '<span class="badge">—</span>';
+}
+
+function compDetail(c) {
+  const wins = opps_win.filter(b => b.matched?.includes(c.name));
+  const tenders = opps_tender.filter(b => b.tenderer === c.name);
+  let parts = [`<div style="font-weight:var(--w-sb);">${c.name}</div>`];
+  parts.push(`<div class="src-note mt-1">成立 ${c.founded||'-'} · 注资 ${c.capital||'-'} · 相遇 ${c.met||0} 次（中数 ${c.zsWins||0} 胜 / 对方 ${c.wins||0} 胜${c.ratePct!=null?' = '+c.ratePct+'%':''}）· 最新竞争 ${c.latestCompete||'-'}</div>`);
+  if (c.isSupplier && xref.asSupplier) parts.push(`<div class="mt-2"><b>同时是供应商：</b> ${xref.asSupplier[3]} 次 · 最新金额 ${xref.asSupplier[4]}万 · ${xref.asSupplier[5]} · 来源 ${xref.asSupplier[6]}</div>`);
+  if (c.isCustomer && xref.asCustomer) parts.push(`<div class="mt-2"><b>同时是客户：</b> ${xref.asCustomer[3]} 次 · 最新金额 ${xref.asCustomer[4]||'-'} · ${xref.asCustomer[5]} · 来源 ${xref.asCustomer[6]}</div>`);
+  if (wins.length) {
+    parts.push(`<div class="mt-2"><b>作为中标人 ${wins.length} 条：</b></div>`);
+    parts.push('<ul class="mt-1 ml-4 list-disc" style="color:var(--neutral-text);">' + wins.map(b => `<li>${b.date} · ${(b.tenderer||'-').slice(0,30)} · ${b.amount||'-'}</li>`).join('') + '</ul>');
+  }
+  if (tenders.length) {
+    parts.push(`<div class="mt-2"><b>作为招标人 ${tenders.length} 条：</b></div>`);
+    parts.push('<ul class="mt-1 ml-4 list-disc" style="color:var(--neutral-text);">' + tenders.map(b => `<li>${b.date} · ${b.amount||'-'} · ${(b.title||'').slice(0,40)}</li>`).join('') + '</ul>');
+  }
+  return `<div class="detail-panel">${parts.join('')}</div>`;
+}
+
+function matchesScope(c) {
+  if (tableState.filter && !(c.name||'').toLowerCase().includes(tableState.filter)) return false;
+  if (tableState.scope === 'meaningful') return c.meaningful;
+  if (tableState.scope === 'newcomer') return c.isNewEntrant;
+  return true;
+}
+
+function renderCompTable() {
+  let arr = comps.filter(matchesScope);
+  arr.sort((a,b) => {
+    let av = a[tableState.sortKey], bv = b[tableState.sortKey];
+    if (av==null) return 1; if (bv==null) return -1;
+    if (typeof av === 'number') return tableState.sortAsc ? av-bv : bv-av;
+    return tableState.sortAsc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+  });
+  const tbody = document.getElementById('comp-tbody');
+  if (arr.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12"><div class="empty-state">无匹配的对手。<a id="clear-comp-filters">清除筛选</a></div></td></tr>`;
+    document.getElementById('comp-shown').textContent = '0 条匹配';
+    document.querySelectorAll('#comp-table th').forEach(th => th.classList.remove('sorted-asc','sorted-desc'));
+    const cb = document.getElementById('clear-comp-filters');
+    if (cb) cb.onclick = () => {
+      tableState.filter = '';
+      tableState.scope = 'meaningful';
+      document.getElementById('comp-search').value = '';
+      document.getElementById('comp-search-clear').classList.remove('visible');
+      document.querySelectorAll('#scope-seg button').forEach(b => b.classList.toggle('active', b.dataset.scope === 'meaningful'));
+      renderCompTable();
+    };
+    return;
+  }
+  tbody.innerHTML = arr.map((c, idx) => {
+    const expanded = tableState.expanded.has(c.name);
+    const icon = expanded ? '▾' : '▸';
+    const main = `<tr class="row-hover ${expanded?'expanded':''}" data-name="${c.name}">
+      <td><span class="expand-icon" data-name="${c.name}">${icon}</span></td>
+      <td class="num-mono" style="color:var(--faint);">${idx+1}</td>
+      <td style="font-weight:var(--w-m); max-width:260px;">${c.name}</td>
+      <td class="num-mono">${c.winRate||'-'}</td>
+      <td class="text-right num-mono">${c.met||'—'}</td>
+      <td class="text-right num-mono">${c.zsWins==null?'—':c.zsWins}</td>
+      <td class="text-right num-mono">${c.wins==null?'—':c.wins}</td>
+      <td class="text-right num-mono">${c.ratePct==null?'<span style="color:var(--ghost);">—</span>':c.ratePct+'%'}</td>
+      <td class="num-mono" style="color:var(--muted);">${c.founded||'-'}</td>
+      <td class="text-right num-mono">${c.capMan==null?'-':c.capMan.toLocaleString()}</td>
+      <td class="num-mono" style="color:var(--muted);">${c.latestCompete||'-'}</td>
+      <td>${badgesFor(c)}</td>
+    </tr>`;
+    if (expanded) return main + `<tr class="expanded"><td colspan="12">${compDetail(c)}</td></tr>`;
+    return main;
+  }).join('');
+  
+  document.querySelectorAll('#comp-table th').forEach(th => {
+    th.classList.remove('sorted-asc','sorted-desc');
+    if (th.dataset.sort === tableState.sortKey) th.classList.add(tableState.sortAsc?'sorted-asc':'sorted-desc');
+  });
+  document.getElementById('comp-shown').textContent = `${arr.length} 条`;
+  document.getElementById('collapse-all').style.display = tableState.expanded.size > 0 ? 'inline-block' : 'none';
+  
+  // 展开图标 onclick（只在图标本身，不在整行）
+  tbody.querySelectorAll('.expand-icon').forEach(ic => {
+    ic.onclick = (e) => {
+      e.stopPropagation();
+      const n = ic.dataset.name;
+      if (tableState.expanded.has(n)) tableState.expanded.delete(n);
+      else tableState.expanded.add(n);
+      renderCompTable();
+    };
+  });
+}
+
+// 表头排序
+document.querySelectorAll('#comp-table th[data-sort]').forEach(th => {
+  th.onclick = () => {
+    const k = th.dataset.sort;
+    if (tableState.sortKey === k) tableState.sortAsc = !tableState.sortAsc;
+    else { tableState.sortKey = k; tableState.sortAsc = false; }
+    renderCompTable();
+  };
+});
+
+// 搜索 + 清除
+const compSearchInput = document.getElementById('comp-search');
+const compSearchClear = document.getElementById('comp-search-clear');
+compSearchInput.oninput = (e) => {
+  tableState.filter = e.target.value.trim().toLowerCase();
+  compSearchClear.classList.toggle('visible', !!tableState.filter);
+  renderCompTable();
+};
+compSearchInput.onkeydown = (e) => {
+  if (e.key === 'Escape') {
+    compSearchInput.value = '';
+    tableState.filter = '';
+    compSearchClear.classList.remove('visible');
+    renderCompTable();
+  }
+};
+compSearchClear.onclick = () => {
+  compSearchInput.value = '';
+  tableState.filter = '';
+  compSearchClear.classList.remove('visible');
+  renderCompTable();
+};
+
+// scope pill
+document.querySelectorAll('#scope-seg button').forEach(p => {
+  p.onclick = () => {
+    document.querySelectorAll('#scope-seg button').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    tableState.scope = p.dataset.scope;
+    renderCompTable();
+  };
+});
+
+// 全部收起
+document.getElementById('collapse-all').onclick = () => {
+  tableState.expanded.clear();
+  renderCompTable();
+};
+
+// ========== 月度图（onclick filter 流水）==========
+let monthlyRange = 24;
+let monthlyChart;
+function renderMonthly() {
+  if (!monthlyChart) monthlyChart = echarts.init(document.getElementById('chart-monthly'));
+  let months = Object.keys(monthly).sort();
+  if (monthlyRange !== 'all') months = months.slice(-monthlyRange);
+  monthlyChart.setOption({
+    grid:{left:48, right:24, top:32, bottom:48},
+    tooltip:{
+      trigger:'axis',
+      backgroundColor:'#0f172a',
+      borderWidth: 0,
+      textStyle:{color:'#fff', fontSize: 11},
+    },
+    legend:{
+      data:['中数中标','对手中标','无中标人/待定'],
+      textStyle:{color:'#475569', fontSize:11},
+      right:0, top:0,
+      icon: 'rect',
+      itemWidth: 12, itemHeight: 8,
+    },
+    xAxis:{
+      type:'category',
+      data:months,
+      axisLabel:{color:'#64748b', fontSize:10, rotate:35},
+      axisLine:{lineStyle:{color:'#cbd5e1'}},
+    },
+    yAxis:{
+      type:'value',
+      axisLabel:{color:'#64748b', fontSize: 10},
+      splitLine:{lineStyle:{color:'#f1f5f9', type:'dashed'}},
+      axisLine: {show: false},
+    },
+    series:[
+      {name:'中数中标', type:'bar', stack:'a', data: months.map(m => monthly[m]?.zs_win||0), itemStyle:{color:'#1e40af'}},
+      {name:'对手中标', type:'bar', stack:'a', data: months.map(m => monthly[m]?.opp_win||0), itemStyle:{color:'#64748b'}},
+      {name:'无中标人/待定', type:'bar', stack:'a', data: months.map(m => monthly[m]?.pending||0), itemStyle:{color:'#cbd5e1'}},
+    ]
+  });
+  monthlyChart.off('click');
+  monthlyChart.on('click', (params) => {
+    monthFilter = params.name; // YYYY-MM
+    renderFlows();
+    // 滚动到流水
+    document.getElementById('winner-table').scrollIntoView({behavior:'smooth', block:'start'});
+  });
+}
+document.querySelectorAll('#monthly-seg button').forEach(p => {
+  p.onclick = () => {
+    document.querySelectorAll('#monthly-seg button').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    monthlyRange = p.dataset.range === 'all' ? 'all' : parseInt(p.dataset.range);
+    renderMonthly();
+  };
+});
+
+// ========== 行业 ==========
+function renderIndustry() {
+  const sortedInd = Object.entries(industryDist).sort((a,b)=>b[1]-a[1]);
+  if (!sortedInd.length) return;
+  const maxV = sortedInd[0][1];
+  const totalCust = sortedInd.reduce((s,[,v])=>s+v,0);
+  const banks = bankSubtypes;
+  const indHtml = sortedInd.map(([k,v]) => {
+    let cls = 'other';
+    if (banks.includes(k)) cls = 'bank';
+    else if (k.includes('电信')) cls = 'telco';
+    else if (k.includes('科技')||k.includes('征信')) cls = 'tech';
+    return `<div class="indust-row">
+      <div style="color: var(--text);">${k}</div>
+      <div class="indust-bar-track"><div class="indust-bar ${cls}" style="width:${v/maxV*100}%"></div></div>
+      <div class="num-mono" style="text-align:right;">${v}</div>
+      <div class="num-mono" style="text-align:right; color: var(--faint);">${(v/totalCust*100).toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+  document.getElementById('industry-bars').innerHTML = indHtml + 
+    `<div class="src-note mt-3 pt-2" style="border-top: 1px solid var(--border-soft);">深蓝=银行 ${banks.reduce((s,k)=>s+(industryDist[k]||0),0)} · 青=电信 ${industryDist['电信运营商']||0} · 灰=科技/征信</div>`;
+}
+
+// ========== 新进入者 ==========
+function renderNewEntrants() {
+  document.getElementById('new-entrants').innerHTML = newEntrants.map(c => `
+    <div style="border-left: 3px solid var(--warn); padding-left: 12px; padding-top: 4px; padding-bottom: 4px;">
+      <div style="font-weight: var(--w-m); font-size: var(--f-sm);">${c.name}</div>
+      <div class="src-note mt-1">成立 ${c.founded} · 注资 ${c.capital||'-'} · 相遇 ${c.winRate} · 最新 ${c.latestCompete}</div>
+    </div>
+  `).join('') || '<div class="empty-state">无新进入者。</div>';
+}
+
+// ========== 双重身份（用 filter，可多家）==========
+function renderDualRole() {
+  const items = [];
+  const supComps = comps.filter(c => c.isSupplier);
+  supComps.forEach(sc => {
+    if (xref.asSupplier && xref.asSupplier[0] === sc.name) {
+      items.push(`· <b>${sc.name}</b> — 对手 (${sc.winRate}, 最新竞争 ${sc.latestCompete}) + 供应商 (合作 ${xref.asSupplier[3]} 次 · 最新 ${xref.asSupplier[5]} · 金额 ${xref.asSupplier[4]} 万)`);
+    }
+  });
+  const custComps = comps.filter(c => c.isCustomer);
+  custComps.forEach(cc => {
+    if (xref.asCustomer && xref.asCustomer[0] === cc.name) {
+      items.push(`· <b>${cc.name}</b> — 对手 (${cc.winRate}, 最新竞争 ${cc.latestCompete}) + 客户 (合作 ${xref.asCustomer[3]} · 最新 ${xref.asCustomer[5]}) + 招标人 ${cc.asTendererCount} 次`);
+    }
+  });
+  document.getElementById('dual-role').innerHTML = items.length 
+    ? items.map(i => `<div>${i}</div>`).join('')
+    : '<div class="empty-state">无双重身份记录。</div>';
+}
+
+// ========== 流水（受时间窗口 + 月份过滤器 + 搜索 + 排序）==========
+const flowState = {
+  winnerSort: 'date', winnerAsc: false, winnerFilter: '',
+  tenderSort: 'date', tenderAsc: false, tenderFilter: '',
+};
+
+function filterFlow(arr, search, type) {
+  return arr.filter(b => {
+    // 流水表本身是稀疏证据（跨度 5+ 年仅 12/4 条），不受全局时间窗口过滤
+    // 仅受"月份点击"和"搜索框"过滤
+    if (monthFilter && !(b.date||'').startsWith(monthFilter)) return false;
+    if (search) {
+      const s = search.toLowerCase();
+      return (b.tenderer||'').toLowerCase().includes(s) || (b.winner||'').toLowerCase().includes(s) || (b.title||'').toLowerCase().includes(s);
+    }
+    return true;
+  });
+}
+
+// 计算当前时间窗口内的流水数（用于显示"全期 X · 窗口内 Y"）
+function countInWindow(arr) {
+  return arr.filter(b => inRange(b.date)).length;
+}
+function sortFlow(arr, key, asc) {
+  return arr.slice().sort((a,b) => {
+    let av = a[key]||'', bv = b[key]||'';
+    return asc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+  });
+}
+
+function renderFlows() {
+  // 月份过滤 banner
+  const banner = monthFilter ? `<div class="src-note mb-2" style="padding: 6px 10px; background: var(--accent-bg); color: var(--accent-text); border-radius: var(--r-sm);">月份过滤：${monthFilter} · <a style="color:var(--accent); cursor:pointer; text-decoration:underline;" id="clr-mo">清除</a></div>` : '';
+  
+  const wRows = sortFlow(filterFlow(opps_win, flowState.winnerFilter), flowState.winnerSort, flowState.winnerAsc);
+  const wt = document.getElementById('winner-tbody');
+  wt.innerHTML = wRows.length ? wRows.map(b => `
+    <tr><td class="num-mono">${b.date||'-'}</td><td>${(b.tenderer||'-').slice(0,28)}</td>
+    <td style="color: var(--accent-text);">${(b.winner||'-').slice(0,32)}</td><td class="text-right num-mono">${b.amount||'-'}</td></tr>
+  `).join('') : `<tr><td colspan="4"><div class="empty-state">${monthFilter || flowState.winnerFilter ? '当前窗口内无匹配记录。' : '无记录。'}</div></td></tr>`;
+  
+  const tRows = sortFlow(filterFlow(opps_tender, flowState.tenderFilter), flowState.tenderSort, flowState.tenderAsc);
+  const tt = document.getElementById('tenderer-tbody');
+  tt.innerHTML = tRows.length ? tRows.map(b => `
+    <tr><td class="num-mono">${b.date||'-'}</td><td style="color: var(--warn);">${b.tenderer||'-'}</td>
+    <td>${(b.winner||'-').slice(0,28)}</td><td class="text-right num-mono">${b.amount||'-'}</td></tr>
+  `).join('') : `<tr><td colspan="4"><div class="empty-state">${monthFilter || flowState.tenderFilter ? '当前窗口内无匹配记录。' : '无记录。'}</div></td></tr>`;
+  
+  // 更新 全期/窗口内 计数
+  const wAll = opps_win.length, wIn = countInWindow(opps_win);
+  const tAll = opps_tender.length, tIn = countInWindow(opps_tender);
+  const wcnt = document.getElementById('winner-count');
+  const tcnt = document.getElementById('tenderer-count');
+  if (wcnt) wcnt.innerHTML = `全期 <b>${wAll}</b> 条 · ${rangeLabel()} <b>${wIn}</b> 条 <span style="color:var(--faint);">（流水不随时间窗口过滤）</span>`;
+  if (tcnt) tcnt.innerHTML = `全期 <b>${tAll}</b> 条 · ${rangeLabel()} <b>${tIn}</b> 条 <span style="color:var(--faint);">（流水不随时间窗口过滤）</span>`;
+  
+  // banner
+  const headBanner = document.getElementById('flow-banner');
+  if (headBanner) headBanner.remove();
+  if (monthFilter) {
+    const div = document.createElement('div');
+    div.id = 'flow-banner';
+    div.innerHTML = banner;
+    document.querySelector('.grid-2.grid').insertAdjacentElement('beforebegin', div);
+    document.getElementById('clr-mo').onclick = () => {
+      monthFilter = null;
+      renderFlows();
+    };
+  }
+  
+  // sort indicators
+  ['winner','tenderer'].forEach(t => {
+    document.querySelectorAll(`#${t}-table th[data-sort]`).forEach(th => {
+      th.classList.remove('sorted-asc','sorted-desc');
+      const key = t === 'winner' ? flowState.winnerSort : flowState.tenderSort;
+      const asc = t === 'winner' ? flowState.winnerAsc : flowState.tenderAsc;
+      if (th.dataset.sort === key) th.classList.add(asc?'sorted-asc':'sorted-desc');
+    });
+  });
+}
+
+// flow table sort
+document.querySelectorAll('#winner-table th[data-sort]').forEach(th => {
+  th.onclick = () => {
+    const k = th.dataset.sort;
+    if (flowState.winnerSort === k) flowState.winnerAsc = !flowState.winnerAsc;
+    else { flowState.winnerSort = k; flowState.winnerAsc = false; }
+    renderFlows();
+  };
+});
+document.querySelectorAll('#tenderer-table th[data-sort]').forEach(th => {
+  th.onclick = () => {
+    const k = th.dataset.sort;
+    if (flowState.tenderSort === k) flowState.tenderAsc = !flowState.tenderAsc;
+    else { flowState.tenderSort = k; flowState.tenderAsc = false; }
+    renderFlows();
+  };
+});
+// flow search
+['winner','tenderer'].forEach(t => {
+  const inp = document.getElementById(`${t}-search`);
+  const clr = document.getElementById(`${t}-search-clear`);
+  inp.oninput = (e) => {
+    if (t === 'winner') flowState.winnerFilter = e.target.value.trim();
+    else flowState.tenderFilter = e.target.value.trim();
+    clr.classList.toggle('visible', !!e.target.value);
+    renderFlows();
+  };
+  inp.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      inp.value = '';
+      if (t === 'winner') flowState.winnerFilter = '';
+      else flowState.tenderFilter = '';
+      clr.classList.remove('visible');
+      renderFlows();
+    }
+  };
+  clr.onclick = () => {
+    inp.value = '';
+    if (t === 'winner') flowState.winnerFilter = '';
+    else flowState.tenderFilter = '';
+    clr.classList.remove('visible');
+    renderFlows();
+  };
+});
+
+// ========== 全局时间窗口切换 ==========
+document.querySelectorAll('#time-seg button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#time-seg button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    timeRange = b.dataset.range === 'all' ? 'all' : parseInt(b.dataset.range);
+    monthFilter = null; // 切换时清除月份子过滤
+    renderKPI();
+    renderFlows();
+  };
+});
+
+// ========== 帮助浮层 ==========
+const helpBtn = document.getElementById('help-btn');
+const helpPop = document.getElementById('help-pop');
+helpBtn.onclick = (e) => {
+  e.stopPropagation();
+  helpPop.style.display = helpPop.style.display === 'none' ? 'block' : 'none';
+};
+document.body.addEventListener('click', (e) => {
+  if (!helpPop.contains(e.target) && e.target !== helpBtn) helpPop.style.display = 'none';
+});
+
+// ========== 启动 ==========
+safeRender('KPI', renderKPI);
+safeRender('矩阵', renderMatrix);
+safeRender('对手主表', renderCompTable);
+safeRender('月度', renderMonthly);
+safeRender('行业', renderIndustry);
+safeRender('新进入者', renderNewEntrants);
+safeRender('双重身份', renderDualRole);
+safeRender('流水', renderFlows);
+</script>
+</body>
+</html>
